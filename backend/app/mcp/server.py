@@ -3,7 +3,7 @@
 Exposes EXACTLY 8 typed tools sharing the Commerce API business services:
 1. search_restaurants
 2. get_menu
-3. add_to_cart
+3. add_to_cart (supports mode='add'|'set'|'remove'|'clear' without renaming tools)
 4. view_cart
 5. preview_order
 6. place_order
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any
+from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 from starlette.responses import JSONResponse
@@ -29,6 +29,14 @@ from starlette.responses import JSONResponse
 from backend.app.core.security import decode_access_token
 from backend.app.db.models import User
 from backend.app.db.postgres import get_db
+from backend.app.schemas.mcp_outputs import (
+    CartOutput,
+    GetMenuOutput,
+    MCPError,
+    OrderOutput,
+    PreviewOrderOutput,
+    SearchRestaurantsOutput,
+)
 from backend.app.services import cart_service, catalogue_service, order_service
 from backend.app.services.guardrails import GuardrailViolation
 
@@ -40,7 +48,8 @@ mcp = MCPServer(
     instructions=(
         "Twiggy food-ordering tools. Always respect the user's diet, allergens, "
         "and budget. Always order by dish_id. If two dishes share a name, ask which "
-        "one. Always call preview_order and obtain explicit user confirmation before "
+        "one. Use add_to_cart with mode='set', 'remove', or 'clear' to edit the cart. "
+        "Always call preview_order and obtain explicit user confirmation before "
         "calling place_order. For totals above ₹2,000, ask for a second explicit "
         "confirmation before setting confirm_high_value=true."
     ),
@@ -74,10 +83,6 @@ def _authenticated_session():
         db_gen.close()
 
 
-def _error(code: str, message: str) -> dict[str, Any]:
-    return {"ok": False, "error": {"code": code, "message": message}}
-
-
 @mcp.tool()
 def search_restaurants(
     city: str | None = None,
@@ -93,7 +98,7 @@ def search_restaurants(
     price_band: int | None = None,
     open_only: bool = True,
     limit: int = 10,
-) -> dict[str, Any]:
+) -> SearchRestaurantsOutput:
     """Search open restaurants and dishes respecting the user's diet and allergens.
 
     Spice level is 0..5, price_band is 1..3. Raw descriptions are omitted.
@@ -134,20 +139,20 @@ def search_restaurants(
                     user_lng=user.profile.lng,
                     limit=3,
                 )
-                return {
-                    "ok": True,
-                    "restaurants": [],
-                    "message": (
+                return SearchRestaurantsOutput(
+                    ok=True,
+                    restaurants=[],
+                    message=(
                         f"No open restaurant or dish matched '{query}' in {eff_city} "
                         f"for your diet ({eff_diet}) and allergen rules."
                     ),
-                    "alternatives": [r.model_dump() for r in alternatives],
-                }
-            return {"ok": True, "restaurants": [r.model_dump() for r in results]}
+                    alternatives=alternatives,
+                )
+            return SearchRestaurantsOutput(ok=True, restaurants=results)
     except ValueError as exc:
-        return _error("INVALID_FILTER", str(exc))
+        return SearchRestaurantsOutput(ok=False, error=MCPError(code="INVALID_FILTER", message=str(exc)))
     except PermissionError as exc:
-        return _error("UNAUTHORIZED", str(exc))
+        return SearchRestaurantsOutput(ok=False, error=MCPError(code="UNAUTHORIZED", message=str(exc)))
 
 
 @mcp.tool()
@@ -156,7 +161,7 @@ def get_menu(
     diet: str | None = None,
     exclude_allergens: list[str] | None = None,
     max_price: float | None = None,
-) -> dict[str, Any]:
+) -> GetMenuOutput:
     """Retrieve a restaurant's menu (structured fields only, no raw description)."""
     try:
         with _authenticated_session() as (_db, user):
@@ -172,54 +177,73 @@ def get_menu(
                 user_lat=user.profile.lat,
                 user_lng=user.profile.lng,
             )
-            return {
-                "ok": True,
-                "restaurant": restaurant.model_dump(),
-                "dishes": [d.model_dump() for d in dishes],
-            }
+            return GetMenuOutput(ok=True, restaurant=restaurant, dishes=dishes)
     except KeyError as exc:
-        return _error("RESTAURANT_NOT_FOUND", str(exc))
+        return GetMenuOutput(ok=False, error=MCPError(code="RESTAURANT_NOT_FOUND", message=str(exc)))
     except ValueError as exc:
-        return _error("INVALID_FILTER", str(exc))
+        return GetMenuOutput(ok=False, error=MCPError(code="INVALID_FILTER", message=str(exc)))
     except PermissionError as exc:
-        return _error("UNAUTHORIZED", str(exc))
+        return GetMenuOutput(ok=False, error=MCPError(code="UNAUTHORIZED", message=str(exc)))
 
 
 @mcp.tool()
-def add_to_cart(dish_id: str, quantity: int = 1) -> dict[str, Any]:
-    """Add a dish by exact dish_id (e.g., D0001) to the authenticated user's cart."""
+def add_to_cart(
+    dish_id: str | None = None,
+    quantity: int = 1,
+    mode: Literal["add", "set", "remove", "clear"] = "add",
+) -> CartOutput:
+    """Add, update, remove items, or clear the authenticated user's cart.
+
+    - mode='add' (default): add `quantity` of `dish_id` (requires safety checks).
+    - mode='set': set exact `quantity` of `dish_id` (`0` removes it).
+    - mode='remove': remove `dish_id` from the cart.
+    - mode='clear': remove all items from the cart (`dish_id` optional).
+    """
     try:
         with _authenticated_session() as (db, user):
-            cart = cart_service.add_item(db, user, dish_id, quantity)
-            return {"ok": True, "cart": cart.model_dump()}
+            if mode == "clear":
+                cart = cart_service.clear_cart(db, user)
+                return CartOutput(ok=True, cart=cart)
+            if not dish_id or not dish_id.strip():
+                return CartOutput(
+                    ok=False,
+                    error=MCPError(code="MISSING_DISH_ID", message=f"dish_id is required for mode='{mode}'."),
+                )
+            if mode == "remove":
+                cart = cart_service.update_item_quantity(db, user, dish_id.strip(), 0)
+            elif mode == "set":
+                cart = cart_service.update_item_quantity(db, user, dish_id.strip(), quantity)
+            else:
+                cart = cart_service.add_item(db, user, dish_id.strip(), quantity)
+            return CartOutput(ok=True, cart=cart)
     except GuardrailViolation as exc:
-        return _error(exc.code, exc.message)
+        return CartOutput(ok=False, error=MCPError(code=exc.code, message=exc.message))
     except PermissionError as exc:
-        return _error("UNAUTHORIZED", str(exc))
+        return CartOutput(ok=False, error=MCPError(code="UNAUTHORIZED", message=str(exc)))
 
 
 @mcp.tool()
-def view_cart() -> dict[str, Any]:
+def view_cart() -> CartOutput:
     """View the authenticated user's current cart, totals, ETA, and safety checks."""
     try:
         with _authenticated_session() as (db, user):
             cart = cart_service.build_cart_view(db, user)
-            return {"ok": True, "cart": cart.model_dump()}
+            return CartOutput(ok=True, cart=cart)
     except PermissionError as exc:
-        return _error("UNAUTHORIZED", str(exc))
+        return CartOutput(ok=False, error=MCPError(code="UNAUTHORIZED", message=str(exc)))
 
 
 @mcp.tool()
-def preview_order() -> dict[str, Any]:
+def preview_order() -> PreviewOrderOutput:
     """Validate cart and create an expiring, single-use confirmation_id without ordering."""
     try:
         with _authenticated_session() as (db, user):
             preview = order_service.preview_order(db, user)
-            return {"ok": True, "preview": preview.model_dump()}
+            return PreviewOrderOutput(ok=True, preview=preview)
     except GuardrailViolation as exc:
-        return _error(exc.code, exc.message)
+        return PreviewOrderOutput(ok=False, error=MCPError(code=exc.code, message=exc.message))
     except PermissionError as exc:
-        return _error("UNAUTHORIZED", str(exc))
+        return PreviewOrderOutput(ok=False, error=MCPError(code="UNAUTHORIZED", message=str(exc)))
 
 
 @mcp.tool()
@@ -227,7 +251,7 @@ def place_order(
     confirmation_id: str,
     confirm_high_value: bool = False,
     confirm_budget_overage: bool = False,
-) -> dict[str, Any]:
+) -> OrderOutput:
     """Place an order using a valid confirmation_id from preview_order.
 
     Orders exceeding budget require confirm_budget_overage=true after explicit user approval.
@@ -238,37 +262,37 @@ def place_order(
             order = order_service.place_order(
                 db, user, confirmation_id, confirm_high_value, confirm_budget_overage
             )
-            return {"ok": True, "order": order.model_dump()}
+            return OrderOutput(ok=True, order=order)
     except GuardrailViolation as exc:
-        return _error(exc.code, exc.message)
+        return OrderOutput(ok=False, error=MCPError(code=exc.code, message=exc.message))
     except PermissionError as exc:
-        return _error("UNAUTHORIZED", str(exc))
+        return OrderOutput(ok=False, error=MCPError(code="UNAUTHORIZED", message=str(exc)))
 
 
 @mcp.tool()
-def track_order(order_id: str) -> dict[str, Any]:
-    """Retrieve status and history for an order owned by the authenticated user."""
+def track_order(order_id: str) -> OrderOutput:
+    """Retrieve status (auto-advanced over time) and history for an owned order."""
     try:
         with _authenticated_session() as (db, user):
             order = order_service.track_order(db, user, order_id)
-            return {"ok": True, "order": order.model_dump()}
+            return OrderOutput(ok=True, order=order)
     except GuardrailViolation as exc:
-        return _error(exc.code, exc.message)
+        return OrderOutput(ok=False, error=MCPError(code=exc.code, message=exc.message))
     except PermissionError as exc:
-        return _error("UNAUTHORIZED", str(exc))
+        return OrderOutput(ok=False, error=MCPError(code="UNAUTHORIZED", message=str(exc)))
 
 
 @mcp.tool()
-def cancel_order(order_id: str) -> dict[str, Any]:
+def cancel_order(order_id: str) -> OrderOutput:
     """Cancel an eligible order (PLACED or ACCEPTED) owned by the authenticated user."""
     try:
         with _authenticated_session() as (db, user):
             order = order_service.cancel_order(db, user, order_id)
-            return {"ok": True, "order": order.model_dump()}
+            return OrderOutput(ok=True, order=order)
     except GuardrailViolation as exc:
-        return _error(exc.code, exc.message)
+        return OrderOutput(ok=False, error=MCPError(code=exc.code, message=exc.message))
     except PermissionError as exc:
-        return _error("UNAUTHORIZED", str(exc))
+        return OrderOutput(ok=False, error=MCPError(code="UNAUTHORIZED", message=str(exc)))
 
 
 class BearerAuthMCPMiddleware:

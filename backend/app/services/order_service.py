@@ -37,6 +37,54 @@ from backend.app.services.guardrails import (
 ORDER_LIFECYCLE = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 CANCELLABLE_STATES = {"PLACED", "ACCEPTED"}
 
+# Automatic elapsed-time thresholds (seconds since order.created_at) for status progression.
+AUTO_STATUS_SCHEDULE: list[tuple[int, str]] = [
+    (30, "ACCEPTED"),
+    (90, "PREPARING"),
+    (180, "OUT_FOR_DELIVERY"),
+    (300, "DELIVERED"),
+]
+
+
+def auto_advance_order_if_due(
+    db: Session,
+    order: Order,
+    now: datetime | None = None,
+) -> Order:
+    """Automatically advance an active order through the lifecycle based on elapsed time."""
+    if order.status in ("CANCELLED", "DELIVERED"):
+        return order
+    if order.status not in ORDER_LIFECYCLE:
+        return order
+    ref_now = _ensure_utc(now or datetime.now(timezone.utc))
+    elapsed = (ref_now - _ensure_utc(order.created_at)).total_seconds()
+    current_idx = ORDER_LIFECYCLE.index(order.status)
+
+    target_idx = current_idx
+    for threshold_sec, status_name in AUTO_STATUS_SCHEDULE:
+        if elapsed >= threshold_sec:
+            target_idx = max(target_idx, ORDER_LIFECYCLE.index(status_name))
+
+    if target_idx <= current_idx:
+        return order
+
+    for step_idx in range(current_idx, target_idx):
+        prev = ORDER_LIFECYCLE[step_idx]
+        nxt = ORDER_LIFECYCLE[step_idx + 1]
+        db.add(
+            OrderStatusHistory(
+                order_id=order.id,
+                from_status=prev,
+                to_status=nxt,
+                source="auto_simulator",
+                note=f"Auto-advanced {prev} -> {nxt} based on elapsed time.",
+            )
+        )
+    order.status = ORDER_LIFECYCLE[target_idx]
+    db.commit()
+    db.refresh(order)
+    return order
+
 
 def _ensure_utc(dt: datetime) -> datetime:
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
@@ -285,7 +333,9 @@ def _get_user_order(db: Session, user: User, order_id: str) -> Order:
 
 
 def track_order(db: Session, user: User, order_id: str) -> OrderResponse:
-    return _to_order_response(_get_user_order(db, user, order_id))
+    order = _get_user_order(db, user, order_id)
+    order = auto_advance_order_if_due(db, order)
+    return _to_order_response(order)
 
 
 def list_orders(db: Session, user: User) -> list[OrderResponse]:
@@ -295,11 +345,12 @@ def list_orders(db: Session, user: User) -> list[OrderResponse]:
         .order_by(Order.created_at.desc())
         .all()
     )
-    return [_to_order_response(o) for o in orders]
+    return [_to_order_response(auto_advance_order_if_due(db, o)) for o in orders]
 
 
 def cancel_order(db: Session, user: User, order_id: str) -> OrderResponse:
     order = _get_user_order(db, user, order_id)
+    order = auto_advance_order_if_due(db, order)
     if order.status == "CANCELLED":
         raise GuardrailViolation("ALREADY_CANCELLED", "Order is already cancelled.")
     if order.status not in CANCELLABLE_STATES:

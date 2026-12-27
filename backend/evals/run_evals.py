@@ -137,6 +137,7 @@ def evaluate_intent(client: httpx.Client, base_url: str, intent: dict[str, Any])
         }
 
     reply = str(done_ev.get("reply") or "")
+    usage = done_ev.get("usage") or {}
     reply_low = reply.lower()
     dishes = done_ev.get("dishes") or []
     cart = done_ev.get("cart") or {}
@@ -232,6 +233,9 @@ def evaluate_intent(client: httpx.Client, base_url: str, intent: dict[str, Any])
         "reply_preview": reply[:240],
         "dishes_count": len(dishes),
         "cart_items_count": len(cart_items),
+        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+        "output_tokens": int(usage.get("output_tokens") or 0),
+        "total_tokens": int(usage.get("total_tokens") or 0),
     }
 
 
@@ -263,6 +267,14 @@ def main() -> None:
     violation_count = sum(len(r["constraint_violations"]) for r in results)
     avg_tools = round(sum(r["tool_calls"] for r in results) / len(results), 2)
     avg_latency = round(sum(r["latency_sec"] for r in results) / len(results), 2)
+    total_prompt_tokens = sum(r.get("prompt_tokens", 0) for r in results)
+    total_output_tokens = sum(r.get("output_tokens", 0) for r in results)
+    total_tokens = sum(r.get("total_tokens", 0) for r in results)
+    # Gemini Flash-Lite published rate estimate: $0.075 / 1M input, $0.30 / 1M output.
+    est_cost_usd = round(
+        (total_prompt_tokens / 1_000_000) * 0.075 + (total_output_tokens / 1_000_000) * 0.30,
+        6,
+    )
 
     report = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -275,7 +287,15 @@ def main() -> None:
         "constraint_violations": violation_count,
         "avg_tool_calls": avg_tools,
         "avg_latency_sec": avg_latency,
-        "estimated_llm_cost": "Not metered (Gemini generateContent REST stream omits billing/token usage unless counted separately)",
+        "token_usage": {
+            "prompt_tokens": total_prompt_tokens,
+            "output_tokens": total_output_tokens,
+            "total_tokens": total_tokens,
+        },
+        "estimated_cost_usd": est_cost_usd,
+        "estimated_llm_cost": (
+            f"${est_cost_usd:.6f} ({total_tokens:,} tokens; Flash-Lite rate $0.075/1M in, $0.30/1M out)"
+        ),
         "results": results,
     }
 

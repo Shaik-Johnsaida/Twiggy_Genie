@@ -94,14 +94,18 @@ TOOL_DECLARATIONS: list[dict[str, Any]] = [
     },
     {
         "name": "add_to_cart",
-        "description": "Add a dish by exact dish_id (e.g. D0001) to the authenticated user's cart.",
+        "description": (
+            "Add, update, remove items, or clear the user's cart. "
+            "Use mode='add' (default) to add quantity, mode='set' to set exact quantity "
+            "(0 removes), mode='remove' to remove dish_id, or mode='clear' to empty the cart."
+        ),
         "parameters": {
             "type": "OBJECT",
             "properties": {
                 "dish_id": {"type": "STRING"},
                 "quantity": {"type": "INTEGER"},
+                "mode": {"type": "STRING", "enum": ["add", "set", "remove", "clear"]},
             },
-            "required": ["dish_id"],
         },
     },
     {
@@ -187,6 +191,8 @@ def _system_prompt(user: User) -> str:
         "- Never invent restaurants, dishes, prices, or order IDs.\n"
         "- Always order by exact dish_id. If two dishes share the same name at a restaurant, "
         "ask which one (showing dish_id, price, and spice level).\n"
+        "- To edit quantities use add_to_cart(dish_id=..., quantity=2, mode='set'); to remove use "
+        "mode='remove'; to empty the cart use mode='clear'.\n"
         "- If a request is ambiguous (like 'something nice' or 'make it two' with nothing in context), "
         "ask ONE concise clarifying question before acting.\n"
         "- If search_restaurants finds no match for a named restaurant (e.g. 'Spice House 7'), "
@@ -198,7 +204,7 @@ def _system_prompt(user: User) -> str:
     )
 
 
-def _call_gemini(contents: list[dict[str, Any]], system_text: str) -> dict[str, Any]:
+def _call_gemini(contents: list[dict[str, Any]], system_text: str) -> tuple[dict[str, Any], str]:
     settings = get_settings()
     if not settings.gemini_api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured in environment variables.")
@@ -225,7 +231,7 @@ def _call_gemini(contents: list[dict[str, Any]], system_text: str) -> dict[str, 
                 last_err = f"Model {model} timed out."
                 continue
             if resp.status_code == 200:
-                return resp.json()
+                return resp.json(), model
             last_err = f"Model {model} returned HTTP {resp.status_code}."
             if resp.status_code not in (404, 429, 500, 502, 503, 504):
                 break
@@ -315,7 +321,8 @@ def _execute_tool_guarded(
 
     ctx = mcp_server._current_user_id.set(user.id)
     try:
-        result = fn(**args)
+        raw_result = fn(**args)
+        result = raw_result.model_dump() if hasattr(raw_result, "model_dump") else raw_result
     except TypeError:
         return {"ok": False, "error": {"code": "BAD_ARGUMENTS", "message": "Invalid tool arguments."}}
     finally:
@@ -355,10 +362,16 @@ def stream_genie_chat(
     last_order: dict[str, Any] | None = None
     requires_second_confirm = False
     requires_budget_confirm = False
+    usage_totals = {"prompt_tokens": 0, "output_tokens": 0, "total_tokens": 0, "model": None}
 
     try:
         for _step in range(6):
-            data = _call_gemini(contents, system_text)
+            data, used_model = _call_gemini(contents, system_text)
+            meta = data.get("usageMetadata") or {}
+            usage_totals["prompt_tokens"] += int(meta.get("promptTokenCount") or 0)
+            usage_totals["output_tokens"] += int(meta.get("candidatesTokenCount") or 0)
+            usage_totals["total_tokens"] += int(meta.get("totalTokenCount") or 0)
+            usage_totals["model"] = used_model
             candidates = data.get("candidates") or []
             if not candidates:
                 yield _sse("error", {"message": "Genie could not generate a reply. Please retry."})
@@ -383,6 +396,7 @@ def stream_genie_chat(
                         "order": last_order,
                         "requires_second_confirm": requires_second_confirm,
                         "requires_budget_confirm": requires_budget_confirm,
+                        "usage": usage_totals,
                     },
                 )
                 return
@@ -458,6 +472,7 @@ def stream_genie_chat(
                 "order": last_order,
                 "requires_second_confirm": requires_second_confirm,
                 "requires_budget_confirm": requires_budget_confirm,
+                "usage": usage_totals,
             },
         )
     except Exception:
