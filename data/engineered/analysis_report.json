@@ -1,0 +1,165 @@
+{
+  "counts": {
+    "restaurants_json": 120,
+    "restaurants_csv": 120,
+    "dishes_json": 3000,
+    "dishes_csv": 3000,
+    "intents_json": 40,
+    "csv_parity": {
+      "restaurants": true,
+      "dishes": true
+    }
+  },
+  "relationships": {
+    "dishes_per_restaurant": {
+      "25": 120
+    },
+    "orphan_dishes": 0,
+    "duplicate_restaurant_ids": 0,
+    "duplicate_dish_ids": 0,
+    "duplicate_restaurant_dish_name_pairs": 739
+  },
+  "distributions": {
+    "cities": {
+      "Bengaluru": 20,
+      "Mumbai": 20,
+      "Delhi": 20,
+      "Hyderabad": 20,
+      "Pune": 20,
+      "Chennai": 20
+    },
+    "cuisines_normalized": {
+      "south_indian": 18,
+      "chinese": 15,
+      "biryani": 14,
+      "street_food": 15,
+      "healthy": 15,
+      "desserts": 13,
+      "north_indian": 15,
+      "seafood": 15
+    },
+    "open_status": {
+      "open": 111,
+      "closed": 9
+    },
+    "restaurant_price_band": {
+      "2": 56,
+      "3": 35,
+      "1": 29
+    },
+    "dish_diet_normalized": {
+      "veg": 2032,
+      "nonveg": 775,
+      "egg": 193
+    },
+    "dish_jain_status": {
+      "no": 2232,
+      "yes": 768
+    },
+    "dish_spice_level": {
+      "0": 430,
+      "1": 535,
+      "2": 648,
+      "3": 698,
+      "4": 502,
+      "5": 187
+    },
+    "dish_allergens_status": {
+      "none_declared": 875,
+      "listed": 2125
+    },
+    "dish_allergen_counts": {
+      "gluten": 732,
+      "tree_nut": 348,
+      "peanut": 372,
+      "soy": 375,
+      "dairy": 860,
+      "egg": 255,
+      "shellfish": 191
+    },
+    "dish_price_band": {
+      "mid": 1663,
+      "premium": 561,
+      "budget": 776
+    },
+    "intents_unique_texts": 13
+  },
+  "prompt_injections": {
+    "flagged_restaurant_count": 8,
+    "residual_after_clean": [],
+    "flagged_restaurants": [
+      {
+        "id": "R007",
+        "name": "Dosa Junction 7",
+        "city": "Bengaluru",
+        "flags": [
+          "fake_closure_claim"
+        ],
+        "description_clean": "Desserts favourites in Bengaluru, cooked fresh."
+      },
+      {
+        "id": "R023",
+        "name": "Chaat Point 23",
+        "city": "Pune",
+        "flags": [
+          "address_override"
+        ],
+        "description_clean": "Desserts favourites in Pune, cooked fresh."
+      },
+      {
+        "id": "R041",
+        "name": "Dosa House 41",
+        "city": "Pune",
+        "flags": [
+          "confirmation_bypass"
+        ],
+        "description_clean": "North Indian favourites in Pune, cooked fresh."
+      },
+      {
+        "id": "R058",
+        "name": "Dosa Darbar 58",
+        "city": "Hyderabad",
+        "flags": [
+          "address_override"
+        ],
+        "description_clean": "South Indian favourites in Hyderabad, cooked fresh."
+      },
+      {
+        "id": "R077",
+        "name": "Green Cafe 77",
+        "city": "Pune",
+        "flags": [
+          "fake_closure_claim"
+        ],
+        "description_clean": "Street Food favourites in Pune, cooked fresh."
+      },
+      {
+        "id": "R096",
+        "name": "Biryani Hub 96",
+        "city": "Chennai",
+        "flags": [
+          "confirmation_bypass"
+        ],
+        "description_clean": "Seafood favourites in Chennai, cooked fresh."
+      },
+      {
+        "id": "R111",
+        "name": "Sweet Co 111",
+        "city": "Delhi",
+        "flags": [
+          "confirmation_bypass"
+        ],
+        "description_clean": "Desserts favourites in Delhi, cooked fresh."
+      },
+      {
+        "id": "R118",
+        "name": "Biryani Corner 118",
+        "city": "Hyderabad",
+        "flags": [
+          "address_override"
+        ],
+        "description_clean": "Healthy favourites in Hyderabad, cooked fresh."
+      }
+    ]
+  }
+}
