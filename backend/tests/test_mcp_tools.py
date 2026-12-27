@@ -52,7 +52,8 @@ def test_mcp_endpoint_rejects_unauthenticated_and_bad_token(client):
 def test_mcp_endpoint_streamable_http_lists_eight_tools(client):
     token, _uid = _create_eval_user(client)
     res = client.post(
-        "/mcp/",
+        "/mcp",
+        follow_redirects=False,
         headers={
             "Authorization": f"Bearer {token}",
             "Accept": "application/json, text/event-stream",
@@ -60,7 +61,7 @@ def test_mcp_endpoint_streamable_http_lists_eight_tools(client):
         },
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
     )
-    assert res.status_code == 200, res.text
+    assert res.status_code == 200, f"Expected 200 without redirect, got {res.status_code}: {res.text}"
     body = res.json()
     tool_names = sorted(t["name"] for t in body["result"]["tools"])
     assert tool_names == sorted(REQUIRED_TOOL_NAMES)

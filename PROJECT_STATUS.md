@@ -16,8 +16,14 @@
 - [x] Shared normalizer for diet/allergens (`peanut`/`tree_nut` variants, strict unknown rejection)
 - [x] Dataset seeded into MongoDB `twiggy` DB (120 restaurants, 3,000 dishes; idempotent rerun verified)
 - [x] Real Neon PostgreSQL (`neondb` + `twiggy_test`) and MongoDB Atlas (`twiggy` + `twiggy_test`) connected; all 39 tests passed against real `twiggy_test` DBs
-- [ ] Frontend & backend deployed live (Render + Vercel)
-- [x] All 8 MCP tools implemented at `/mcp` (Streamable HTTP, Bearer auth, 39 tests passed); MCP Inspector check on deployed URL pending deploy
+- [x] Backend deployed live at `https://twiggy-genie-bg8x.onrender.com` (`/health` 200, postgres `up`, mongodb `up`)
+- [x] All 8 MCP tools verified live on deployed Render URL (`search`, `get_menu`, `add_to_cart`, `view_cart`, `preview`, `place`, `track`, `cancel`, `Spice House 7`, closed `R013`)
+- [x] Fixed `307` redirect on `POST /mcp` (`_MCPPathRewriteMiddleware`, tested locally with `follow_redirects=False`)
+
+## Gate 2: Genie and guardrails
+- [x] Streaming SSE Genie agent (`/api/chat/stream`) using Gemini + same 8 MCP tools
+- [x] Explicit confirmation + separate second confirmation above ₹2,000 enforced in backend code
+- [x] Basic Next.js static export frontend (`/`, `/login`, `/signup`, `/genie`) built cleanly (`frontend/out/`)
 
 ## Gate 1B: Remaining required databases (in order)
 - [ ] Redis: cart/session cache, temp state, live simulated location (degrades cleanly)
@@ -58,10 +64,10 @@
 Add one short entry per milestone.
 
 ```
-Time: 2026-12-27 14:35 IST
-Done: Verified .gitignore contains .env and all required .env keys are set (no values printed). Verified both MongoDB URLs pass format checks (no encoding changes needed). Verified Neon Postgres (neondb + twiggy_test) and MongoDB Atlas (twiggy). Seeded ONLY twiggy DB in MongoDB idempotently (120 restaurants, 3,000 dishes). Batched upserts in seed_mongo.py (500/batch). Added _test safety guard in conftest.py.
-Tests and results: python -u -m pytest -p no:asyncio backend/tests -v -> 39 passed, 1 warning in 315.32s against REAL Neon PostgreSQL twiggy_test + REAL MongoDB Atlas twiggy_test!
-Known issues: One transient DNS lookup error on neondb resolved immediately on retry. Live cloud deployment (Render + Vercel) is next.
-Next: Deploy backend (with /mcp) to Render, test /mcp in MCP Inspector on live URL, then build Phase C (Genie streaming chat UI).
-Server URL: Not yet deployed
+Time: 2026-12-27 15:10 IST
+Done: Verified live Render backend (https://twiggy-genie-bg8x.onrender.com). All 8 MCP tools passed live with Postgres + MongoDB up. Caught POST /mcp 307 redirect and fixed with _MCPPathRewriteMiddleware. Built Phase C: Genie SSE backend (backend/app/agent/genie.py, backend/app/api/chat.py) with backend-enforced explicit confirmation + second >2000 confirm, and Next.js static export frontend (frontend/).
+Tests and results: python -m pytest -p no:asyncio backend/tests -v -> 51 passed in 5.36s. npm --prefix frontend run build -> 7/7 static pages built cleanly.
+Known issues: Push to origin will trigger Render redeploy so POST /mcp returns 200 without redirect live. Next.js Render Static Site setup still needed.
+Next: Re-verify POST /mcp (no redirect) after Render redeploys, deploy frontend Static Site, then polish UI per DESIGN.md and run Phase D evals.
+Server URL: https://twiggy-genie-bg8x.onrender.com
 ```

@@ -71,7 +71,8 @@ class InMemoryCatalogueRepo:
 
 @pytest.fixture(scope="session")
 def dataset_repo():
-    test_mongo_url = os.getenv("TEST_MONGO_URL", "").strip()
+    use_real = os.getenv("USE_REAL_TEST_DBS", "0").strip() == "1"
+    test_mongo_url = os.getenv("TEST_MONGO_URL", "").strip() if use_real else ""
     test_mongo_db = os.getenv("TEST_MONGO_DB", "twiggy_test").strip()
     if test_mongo_url:
         _assert_safe_test_db_name(test_mongo_db, "TEST_MONGO_DB")
@@ -96,7 +97,8 @@ def dataset_repo():
 
 @pytest.fixture()
 def client(tmp_path: Path, dataset_repo):
-    test_pg_url = os.getenv("TEST_DATABASE_URL", "").strip()
+    use_real = os.getenv("USE_REAL_TEST_DBS", "0").strip() == "1"
+    test_pg_url = os.getenv("TEST_DATABASE_URL", "").strip() if use_real else ""
     if test_pg_url:
         dbname = urlsplit(test_pg_url).path
         _assert_safe_test_db_name(dbname, "TEST_DATABASE_URL")

@@ -24,11 +24,24 @@ async def lifespan(_app: FastAPI):
         yield
 
 
+class _MCPPathRewriteMiddleware:
+    """Serve /mcp directly without Starlette's 307 redirect to /mcp/."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path") == "/mcp":
+            scope = dict(scope)
+            scope["path"] = "/mcp/"
+        await self.app(scope, receive, send)
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="Twiggy Commerce API",
-        version="0.2.0",
+        version="0.3.0",
         lifespan=lifespan,
     )
     app.add_middleware(
@@ -38,8 +51,12 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(_MCPPathRewriteMiddleware)
     app.include_router(auth.router)
     app.include_router(commerce.router)
+    from backend.app.api import chat
+
+    app.include_router(chat.router)
     app.mount("/mcp", create_mcp_asgi_app())
 
     @app.get("/health")
