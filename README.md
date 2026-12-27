@@ -32,11 +32,11 @@ Three interfaces share one authoritative business-logic layer (`backend/app/serv
 | --- | --- | --- |
 | **M1** Auth, profile, per-user isolation | Done (live) | Signup, login, bcrypt, JWT, `POST /api/eval/token`, isolated carts/orders |
 | **M2** Commerce API, ETA, lifecycle, closed restaurants | Done (live) | Filters (`spice_level` 0–5, `price_band` 1–3), `R013` etc. blocked, simulator `PLACED → DELIVERED` |
-| **M3** Remote MCP server (`/mcp`, 8 tools) | Done (live) | Returns `200` directly on `POST /mcp` (no `307`); tested all 8 tools live |
-| **M4** Genie streaming agent & live cart | Done (live) | Gemini (`gemini-3.1-flash-lite` + fallback), SSE trace, clarifying Qs, explicit yes |
-| **M5** Backend-enforced guardrails | Done (live) | Shared normalizer (rejects unknown allergens), `eggetarian` (`veg`/`egg` only), `jain` flag only, `> ₹2,000` second yes, raw descriptions omitted |
+| **M3** Remote MCP server (`/mcp`, 8 tools) | Done (live) | Returns `200` directly on `POST /mcp` (no `307`); `place_order` supports `confirm_high_value` and `confirm_budget_overage` |
+| **M4** Genie streaming agent & live cart | Done (live) | Gemini (`gemini-3.1-flash-lite` + fallback, key in `x-goog-api-key` header), SSE trace, same-turn block, strict whole-message yes, server-derived confirmation state |
+| **M5** Backend-enforced guardrails | Done (live) | Shared normalizer (rejects unknown allergens), `eggetarian` (`veg`/`egg` only), `jain` flag only, budget + `> ₹2,000` server-derived 2nd yes, rate limiting, required `JWT_SECRET`, hidden internal errors, raw descriptions omitted |
 | **M6** Automated Evals | Done | `backend/evals/run_evals.py` — 27 intents (all 13 unique texts), results below |
-| **UI Polish (`DESIGN.md`)** | Basic UI live | Full ticket polish, dish cards, constraint chips, legal pages next |
+| **UI Polish (`DESIGN.md`)** | Done (live) | Split editorial hero, dark perforated Order Ticket, dish cards with 5-pip spice meter & steppers, mobile bottom sheet, legal & 404 pages |
 | **Optional DBs (Redis/ES/Qdrant/Cassandra)** | Planned | `docker-compose.yml` ready; not yet wired into live app |
 
 ---
@@ -93,8 +93,8 @@ Executed end-to-end against `https://twiggy-genie-bg8x.onrender.com` via `python
 | **Passed / Failed** | **26 / 1** |
 | **Task success rate** | **96.3%** |
 | **Constraint violations** | **0** (zero diet, allergen, budget, injection, or unconfirmed-order violations) |
-| **Average tool calls** | **1.22** |
-| **Average latency** | **6.76s** |
+| **Average tool calls** | **1.15** |
+| **Average latency** | **11.78s** |
 | **Estimated LLM cost** | Not metered (Gemini `generateContent` REST stream omits billing/token totals) |
 
 Full per-intent log saved in [backend/evals/results.json](backend/evals/results.json).
@@ -146,7 +146,7 @@ USE_REAL_TEST_DBS=1 python -m pytest -p no:asyncio backend/tests -v
 python backend/evals/run_evals.py --count 27
 ```
 
-Latest verified test results: **`51 passed`** (normalization, diet/jain/eggetarian, all 7 dataset allergens & plurals, Neon URL handling, closed restaurants, confirmation ID security, `> ₹2,000` second confirm, `POST /mcp` no-redirect, Spice House 7, and Genie confirmation gates).
+Latest verified test results: **`66 passed`** (including TDD security tests for same-turn `preview_order`+`place_order` block, server-side lookup of latest unexpired `confirmation_id`, strict whole-message yes rejecting `"do not place the order"` & `"how do I place the order"`, over-budget approval, server-derived `> ₹2,000` second yes, required `JWT_SECRET`, `x-goog-api-key` header, hidden internal errors, rate limits, and removed fake support email).
 
 ---
 
