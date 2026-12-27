@@ -1,28 +1,33 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import { Footer, Header } from "@/components/Shell";
 import "./globals.css";
+
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-bricolage",
+});
+
+const figtree = Figtree({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-figtree",
+});
 
 export const metadata: Metadata = {
   title: "Twiggy | AI-Powered Food Ordering",
   description:
-    "Tell Genie what you feel like eating. It respects your diet, allergies, and budget using real backend checks and MCP tools.",
+    "Tell Genie what you feel like eating. It respects your diet, allergies and budget using real backend checks and MCP tools.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${bricolage.variable} ${figtree.variable}`}>
       <body>
-        <header className="topbar">
-          <Link href="/" style={{ fontWeight: 700, fontSize: 18 }}>
-            Twiggy
-          </Link>
-          <nav className="topbar-nav">
-            <Link href="/genie">Genie</Link>
-            <Link href="/login">Login</Link>
-            <Link href="/signup">Sign Up</Link>
-          </nav>
-        </header>
+        <Header />
         {children}
+        <Footer />
       </body>
     </html>
   );

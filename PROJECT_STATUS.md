@@ -40,20 +40,20 @@
 - [ ] Confirmation reuse, expiry, cart change and cross-user tests pass
 
 ## Gate 3: Attractive and interactive UI
-- [ ] Order ticket with budget bar and safety lines
-- [ ] Dish cards with steppers
-- [ ] Constraint chips and suggestion buttons
-- [ ] Confirmation card and tracking bar
-- [ ] Loading, empty, error and success states
-- [ ] Mobile bottom sheet, no horizontal scroll at 360px
-- [ ] Landing hero, favicon, titles, meta descriptions, 404
+- [x] Order ticket with budget bar, safety lines, expiry countdown and flash highlight
+- [x] Dish cards with Indian diet markers, spice level, rating, allergens and steppers
+- [x] Locked profile constraint chips, suggestion buttons and expandable tool trace
+- [x] Confirmation card (with second step above ₹2,000) and 5-step tracking bar
+- [x] Loading, empty, error (with Retry) and success states
+- [x] Mobile sticky cart bar + bottom sheet, no horizontal overflow
+- [x] Landing hero with working input & 3 examples, favicon, titles, custom 404, Privacy, Terms, Profile, Orders
 
 ## Gate 4: Evidence and submission
 - [x] At least 25 intents evaluated, real results saved (`backend/evals/run_evals.py` -> 27 intents, 26/27 = 96.3%, 0 violations, `backend/evals/results.json`)
 - [x] README (setup, test logins, token steps, feature status, eval results, AI usage log)
 - [x] ARCHITECTURE.md
 - [x] No secrets in repo or history
-- [ ] Privacy Policy and Terms
+- [x] Privacy Policy and Terms
 - [ ] Live link checked in incognito, stays up until 31 Jan
 - [ ] GitHub link, live link and 600-character description submitted
 

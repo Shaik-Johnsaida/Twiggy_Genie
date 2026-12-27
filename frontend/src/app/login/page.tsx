@@ -22,7 +22,7 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       setToken(data.token);
-      router.push("/genie");
+      router.push("/genie/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -34,7 +34,7 @@ export default function LoginPage() {
     <main className="container" style={{ maxWidth: 460 }}>
       <section className="card">
         <h1 style={{ marginTop: 0 }}>Log in to Twiggy</h1>
-        {error && <div className="error-box">{error}</div>}
+        {error && <div className="alert-error">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="field">
             <label htmlFor="email">Email</label>
@@ -63,7 +63,7 @@ export default function LoginPage() {
           </button>
         </form>
         <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 0 }}>
-          New here? <Link href="/signup" style={{ textDecoration: "underline" }}>Create an account</Link>
+          New here? <Link href="/signup/" style={{ textDecoration: "underline" }}>Create an account</Link>
         </p>
       </section>
     </main>

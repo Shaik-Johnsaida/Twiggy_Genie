@@ -46,7 +46,7 @@ export default function SignupPage() {
         }),
       });
       setToken(data.token);
-      router.push("/genie");
+      router.push("/genie/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Signup failed");
     } finally {
@@ -58,7 +58,7 @@ export default function SignupPage() {
     <main className="container" style={{ maxWidth: 540 }}>
       <section className="card">
         <h1 style={{ marginTop: 0 }}>Create your Twiggy account</h1>
-        {error && <div className="error-box">{error}</div>}
+        {error && <div className="alert-error">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="field">
             <label htmlFor="name">Name</label>
@@ -111,7 +111,7 @@ export default function SignupPage() {
           </button>
         </form>
         <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 0 }}>
-          Already have an account? <Link href="/login" style={{ textDecoration: "underline" }}>Log in</Link>
+          Already have an account? <Link href="/login/" style={{ textDecoration: "underline" }}>Log in</Link>
         </p>
       </section>
     </main>
