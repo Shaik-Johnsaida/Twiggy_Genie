@@ -49,24 +49,24 @@ def test_genie_blocks_place_order_without_explicit_yes_and_second_confirm(client
 
         # Ambiguous reply blocked even if LLM calls place_order directly
         r1 = _execute_tool_guarded(
-            db, user, "place_order", {"confirmation_id": cid, "confirm_high_value": True},
-            latest_user_message="hmm looks good?", high_value_confirmed=False,
+            db, user, "place_order", {"confirmation_id": cid},
+            latest_user_message="hmm looks good?", turn_state={"preview_ran": False},
         )
         assert r1["ok"] is False
         assert r1["error"]["code"] == "EXPLICIT_CONFIRMATION_REQUIRED"
 
-        # First 'yes' blocked above ₹2,000 even if LLM tries confirm_high_value=True
+        # First 'yes' blocked above ₹2,000; server records acknowledgement timestamp
         r2 = _execute_tool_guarded(
-            db, user, "place_order", {"confirmation_id": cid, "confirm_high_value": True},
-            latest_user_message="yes, place the order", high_value_confirmed=False,
+            db, user, "place_order", {"confirmation_id": cid},
+            latest_user_message="yes, place the order", turn_state={"preview_ran": False},
         )
         assert r2["ok"] is False
         assert r2["error"]["code"] == "SECOND_CONFIRMATION_REQUIRED"
 
-        # Second separate 'yes' succeeds
+        # Second separate 'yes' succeeds via server-derived ack (no browser flag)
         r3 = _execute_tool_guarded(
-            db, user, "place_order", {"confirmation_id": cid, "confirm_high_value": True},
-            latest_user_message="yes, I confirm", high_value_confirmed=True,
+            db, user, "place_order", {"confirmation_id": cid},
+            latest_user_message="yes, I confirm", turn_state={"preview_ran": False},
         )
         assert r3["ok"] is True
         assert r3["order"]["total_amount"] == 3460.0

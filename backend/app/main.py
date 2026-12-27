@@ -17,6 +17,9 @@ from backend.app.mcp.server import create_mcp_asgi_app, mcp as mcp_server
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    from backend.app.core.config import require_jwt_secret
+
+    require_jwt_secret()
     settings = get_settings()
     if settings.database_url:
         create_tables()

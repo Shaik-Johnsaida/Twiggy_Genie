@@ -150,10 +150,19 @@ def test_full_order_confirmation_security_and_lifecycle(client):
     assert expired.status_code == 409
     assert expired.json()["detail"]["code"] == "CONFIRMATION_EXPIRED"
 
-    # Re-preview and place validly
+    # Re-preview and place validly (2 x ₹343 + ₹30 = ₹716 > ₹500 budget -> requires explicit budget approval)
     prev3 = client.post("/api/orders/preview", headers=h_a)
     cid3 = prev3.json()["confirmation_id"]
-    placed = client.post("/api/orders/place", json={"confirmation_id": cid3}, headers=h_a)
+    assert prev3.json()["requires_budget_confirm"] is True
+    over_budget_block = client.post("/api/orders/place", json={"confirmation_id": cid3}, headers=h_a)
+    assert over_budget_block.status_code == 409
+    assert over_budget_block.json()["detail"]["code"] == "BUDGET_CONFIRMATION_REQUIRED"
+
+    placed = client.post(
+        "/api/orders/place",
+        json={"confirmation_id": cid3, "confirm_budget_overage": True},
+        headers=h_a,
+    )
     assert placed.status_code == 201
     order_id = placed.json()["id"]
     assert placed.json()["status"] == "PLACED"

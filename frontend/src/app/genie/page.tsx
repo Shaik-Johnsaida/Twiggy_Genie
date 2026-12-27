@@ -101,7 +101,7 @@ function GenieInner() {
         const q = searchParams.get("q");
         if (q && !autoSentRef.current) {
           autoSentRef.current = true;
-          sendMessage(q, false);
+          sendMessage(q);
         }
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load account"));
@@ -113,7 +113,7 @@ function GenieInner() {
     setTimeout(() => setFlashDishId((cur) => (cur === dishId ? null : cur)), 700);
   }
 
-  async function sendMessage(text: string, highValueConfirmedTurn = false) {
+  async function sendMessage(text: string) {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
     setError("");
@@ -131,7 +131,6 @@ function GenieInner() {
     try {
       await streamChat(
         history.map(({ role, content }) => ({ role, content })),
-        highValueConfirmedTurn,
         (ev) => {
           if (ev.event === "tool_start") {
             const step: TraceStep = { tool: ev.data.tool, label: ev.data.label, args: ev.data.args };
@@ -236,7 +235,7 @@ function GenieInner() {
     }
   }
 
-  async function handlePlaceOrder(confirmHighValue: boolean) {
+  async function handlePlaceOrder(confirmHighValue: boolean, confirmBudgetOverage: boolean) {
     if (!preview) return;
     if (preview.requires_high_value_confirm && !confirmHighValue) {
       setSecondConfirmNeeded(true);
@@ -250,6 +249,7 @@ function GenieInner() {
         body: JSON.stringify({
           confirmation_id: preview.confirmation_id,
           confirm_high_value: confirmHighValue,
+          confirm_budget_overage: confirmBudgetOverage,
         }),
       });
       setActiveOrder(order);
@@ -340,7 +340,7 @@ function GenieInner() {
                 type="button"
                 className="btn btn-secondary btn-sm"
                 style={{ marginLeft: 10 }}
-                onClick={() => sendMessage(lastFailedText, secondConfirmNeeded)}
+                onClick={() => sendMessage(lastFailedText)}
               >
                 <RotateCcw size={13} aria-hidden="true" /> Retry
               </button>
@@ -449,7 +449,7 @@ function GenieInner() {
 
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
             {SUGGESTIONS.map((s) => (
-              <button key={s} type="button" className="chip-btn" disabled={busy} onClick={() => sendMessage(s, false)}>
+              <button key={s} type="button" className="chip-btn" disabled={busy} onClick={() => sendMessage(s)}>
                 {s}
               </button>
             ))}
@@ -458,7 +458,7 @@ function GenieInner() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              sendMessage(input, secondConfirmNeeded);
+              sendMessage(input);
             }}
             style={{ display: "flex", gap: 8 }}
           >

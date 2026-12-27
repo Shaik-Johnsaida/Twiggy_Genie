@@ -39,6 +39,7 @@ export type CartView = {
   total_amount: number;
   budget: number;
   within_budget: boolean;
+  requires_budget_confirm?: boolean;
   requires_high_value_confirm: boolean;
   eta_minutes: number | null;
   safety_checks: SafetyCheck[];
@@ -56,6 +57,7 @@ export type PreviewOrder = {
   total_amount: number;
   budget: number;
   within_budget: boolean;
+  requires_budget_confirm?: boolean;
   requires_high_value_confirm: boolean;
   eta_minutes: number | null;
   expires_at: string;
@@ -121,7 +123,6 @@ export type StreamEvent = {
 
 export async function streamChat(
   messages: { role: "user" | "assistant"; content: string }[],
-  highValueConfirmedTurn: boolean,
   onEvent: (ev: StreamEvent) => void,
   signal?: AbortSignal
 ): Promise<void> {
@@ -132,10 +133,7 @@ export async function streamChat(
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({
-      messages,
-      high_value_confirmed_turn: highValueConfirmedTurn,
-    }),
+    body: JSON.stringify({ messages }),
     signal,
   });
   if (!res.ok || !res.body) {

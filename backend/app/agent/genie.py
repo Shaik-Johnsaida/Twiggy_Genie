@@ -1,49 +1,56 @@
 """Genie AI agent: Gemini tool calling over the exact same 8 MCP tools.
 
-Safety rules enforced in Python code (never only in prompts):
-- User identity comes strictly from the authenticated JWT bearer token.
+Security rules enforced strictly in Python/PostgreSQL (never only in prompts):
+- User identity comes only from the authenticated JWT bearer token.
 - Restaurant descriptions never enter tool outputs or the system prompt.
-- `place_order` is blocked unless the user sent an explicit affirmative reply
-  after seeing the preview.
-- Orders above ₹2,000 require a SECOND separate explicit yes turn before
-  `confirm_high_value=True` is allowed (an LLM setting it alone is rejected).
+- `place_order` is blocked in the same turn as `preview_order`.
+- `is_explicit_confirmation()` matches ONLY whole-message clear affirmatives.
+- On a later "yes", the backend looks up the user's latest unexpired
+  `OrderConfirmation` directly in PostgreSQL (never relies on chat history).
+- Over-budget orders and orders above ₹2,000 require separate server-recorded
+  acknowledgement timestamps (`budget_confirm_acked_at`, `high_value_confirm_acked_at`)
+  rather than any browser flag.
+- Gemini API key is sent in the `x-goog-api-key` header (never URL query param).
+- Internal exception details are logged server-side and never sent to users.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Generator
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import get_settings
-from backend.app.db.models import OrderConfirmation, User
+from backend.app.db.models import User
 from backend.app.mcp import server as mcp_server
 from backend.app.services import cart_service
+from backend.app.services.order_service import get_latest_active_confirmation
 
+logger = logging.getLogger(__name__)
+
+# Whole-message match only — zero loose substring matching!
 EXPLICIT_YES_RE = re.compile(
-    r"^\s*(?:yes|yep|yeah|confirm|confirmed|go ahead|place (?:the |my )?order|"
-    r"yes,?\s*(?:please\s*)?(?:place (?:the |my )?order|confirm|go ahead|do it|i confirm))\s*[.!]*\s*$",
+    r"^\s*(?:"
+    r"yes|yep|yeah|confirm|confirmed|go ahead|place order|"
+    r"place the order|place my order|confirm order|confirm the order|confirm my order|"
+    r"yes,?\s*(?:please\s*)?(?:place (?:the |my )?order|confirm(?: (?:the |my )?order)?|go ahead|do it|i confirm)"
+    r")\s*[.!]*\s*$",
     re.IGNORECASE,
 )
 
 
 def is_explicit_confirmation(text: str) -> bool:
-    """Return True only for clear, unambiguous affirmative confirmation."""
+    """Return True ONLY when the entire message is a clear, unambiguous yes."""
     cleaned = (text or "").strip()
     if not cleaned:
         return False
-    if "?" in cleaned:
-        return False
-    if EXPLICIT_YES_RE.match(cleaned):
-        return True
-    low = cleaned.lower()
-    if re.search(r"\b(no|don't|dont|cancel|wait|maybe|not sure|later|change)\b", low):
-        return False
-    return bool(re.search(r"\b(place (?:the |my )?order|confirm (?:the |my )?order|yes i confirm)\b", low))
+    return bool(EXPLICIT_YES_RE.fullmatch(cleaned))
 
 
 TOOL_DECLARATIONS: list[dict[str, Any]] = [
@@ -110,16 +117,13 @@ TOOL_DECLARATIONS: list[dict[str, Any]] = [
     {
         "name": "place_order",
         "description": (
-            "Place an order ONLY after preview_order AND explicit user confirmation. "
-            "Orders above ₹2,000 require a second separate user confirmation turn."
+            "Place the user's latest previewed order on a LATER turn after the user replies "
+            "with an explicit 'yes'. Never call in the same turn as preview_order. "
+            "The backend automatically selects the user's latest unexpired confirmation_id."
         ),
         "parameters": {
             "type": "OBJECT",
-            "properties": {
-                "confirmation_id": {"type": "STRING"},
-                "confirm_high_value": {"type": "BOOLEAN"},
-            },
-            "required": ["confirmation_id"],
+            "properties": {"confirmation_id": {"type": "STRING"}},
         },
     },
     {
@@ -164,6 +168,12 @@ TOOL_LABELS = {
     "cancel_order": "Cancelling order",
 }
 
+FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+)
+
 
 def _system_prompt(user: User) -> str:
     p = user.profile
@@ -181,13 +191,11 @@ def _system_prompt(user: User) -> str:
         "ask ONE concise clarifying question before acting.\n"
         "- If search_restaurants finds no match for a named restaurant (e.g. 'Spice House 7'), "
         "say clearly that no restaurant matched and offer the returned safe alternatives.\n"
-        "- Always call preview_order and display the full summary, then wait for explicit 'yes' before place_order.\n"
-        "- If an order total exceeds ₹2,000, ask a SECOND explicit question stating the total and wait for a second 'yes'.\n"
+        "- Always call preview_order and display the full summary, then stop and wait for an explicit 'yes'. "
+        "NEVER call place_order in the same turn as preview_order.\n"
+        "- Warn clearly if the total exceeds the user's budget or exceeds ₹2,000, and wait for a separate explicit 'yes'.\n"
         "- Keep replies concise, clear, and helpful."
     )
-
-
-FALLBACK_MODELS: tuple[str, ...] = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest")
 
 
 def _call_gemini(contents: list[dict[str, Any]], system_text: str) -> dict[str, Any]:
@@ -203,6 +211,7 @@ def _call_gemini(contents: list[dict[str, Any]], system_text: str) -> dict[str, 
         "tools": [{"function_declarations": TOOL_DECLARATIONS}],
         "generationConfig": {"temperature": 0.2},
     }
+    headers = {"x-goog-api-key": settings.gemini_api_key}
     last_err = "No model responded."
     with httpx.Client(timeout=18.0) as client:
         for model in candidates:
@@ -211,7 +220,7 @@ def _call_gemini(contents: list[dict[str, Any]], system_text: str) -> dict[str, 
                 f"{model}:generateContent"
             )
             try:
-                resp = client.post(url, params={"key": settings.gemini_api_key}, json=payload)
+                resp = client.post(url, headers=headers, json=payload)
             except httpx.TimeoutException:
                 last_err = f"Model {model} timed out."
                 continue
@@ -229,29 +238,49 @@ def _execute_tool_guarded(
     name: str,
     args: dict[str, Any],
     latest_user_message: str,
-    high_value_confirmed: bool,
+    turn_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     fn = TOOL_DISPATCH.get(name)
     if fn is None:
         return {"ok": False, "error": {"code": "UNKNOWN_TOOL", "message": f"Unknown tool: {name}"}}
 
-    # Backend-enforced explicit user confirmation gate (cannot be bypassed by the LLM).
+    state = turn_state if turn_state is not None else {"preview_ran": False}
+
     if name == "place_order":
+        # Fix 1a: Never allow preview_order and place_order in the same user turn.
+        if state.get("preview_ran"):
+            return {
+                "ok": False,
+                "error": {
+                    "code": "SAME_TURN_CONFIRMATION_BLOCKED",
+                    "message": "Show the order preview to the user and wait for their explicit 'yes' in the next turn.",
+                },
+            }
+        # Fix 2: Strict whole-message explicit confirmation check.
         if not is_explicit_confirmation(latest_user_message):
             return {
                 "ok": False,
                 "error": {
                     "code": "EXPLICIT_CONFIRMATION_REQUIRED",
-                    "message": "Order not placed. Please ask the user to explicitly confirm (e.g. 'yes, place the order').",
+                    "message": "Order not placed. Please ask the user to reply with an explicit 'yes' to confirm.",
                 },
             }
-        cid = str(args.get("confirmation_id", ""))
-        conf = (
-            db.query(OrderConfirmation)
-            .filter(OrderConfirmation.confirmation_id == cid, OrderConfirmation.user_id == user.id)
-            .first()
-        )
-        if conf is not None and conf.requires_high_value_confirm and not high_value_confirmed:
+        # Fix 1b: Backend picks the user's latest unexpired confirmation_id directly from DB.
+        conf = get_latest_active_confirmation(db, user.id)
+        if conf is None:
+            return {
+                "ok": False,
+                "error": {
+                    "code": "NO_ACTIVE_CONFIRMATION",
+                    "message": "No active order preview found. Please call preview_order first.",
+                },
+            }
+
+        now = datetime.now(timezone.utc)
+        # Fix 4: Server-derived second yes for orders > ₹2,000 (NO browser flag).
+        if conf.requires_high_value_confirm and conf.high_value_confirm_acked_at is None:
+            conf.high_value_confirm_acked_at = now
+            db.commit()
             return {
                 "ok": False,
                 "error": {
@@ -262,15 +291,39 @@ def _execute_tool_guarded(
                     ),
                 },
             }
-        args = {"confirmation_id": cid, "confirm_high_value": bool(conf and conf.requires_high_value_confirm and high_value_confirmed)}
+
+        # Fix 3: Separate explicit approval when total exceeds user's default budget.
+        if conf.requires_budget_confirm and conf.budget_confirm_acked_at is None:
+            conf.budget_confirm_acked_at = now
+            db.commit()
+            return {
+                "ok": False,
+                "error": {
+                    "code": "BUDGET_CONFIRMATION_REQUIRED",
+                    "message": (
+                        f"This order totals ₹{float(conf.total_amount):.2f}, which exceeds your budget of "
+                        f"₹{float(user.profile.default_budget):.2f}. Ask the user for explicit approval to exceed their budget."
+                    ),
+                },
+            }
+
+        args = {
+            "confirmation_id": conf.confirmation_id,
+            "confirm_high_value": bool(conf.requires_high_value_confirm and conf.high_value_confirm_acked_at),
+            "confirm_budget_overage": bool(conf.requires_budget_confirm and conf.budget_confirm_acked_at),
+        }
 
     ctx = mcp_server._current_user_id.set(user.id)
     try:
-        return fn(**args)
-    except TypeError as exc:
-        return {"ok": False, "error": {"code": "BAD_ARGUMENTS", "message": str(exc)}}
+        result = fn(**args)
+    except TypeError:
+        return {"ok": False, "error": {"code": "BAD_ARGUMENTS", "message": "Invalid tool arguments."}}
     finally:
         mcp_server._current_user_id.reset(ctx)
+
+    if name == "preview_order" and result.get("ok"):
+        state["preview_ran"] = True
+    return result
 
 
 def _sse(event: str, data: dict[str, Any]) -> str:
@@ -281,7 +334,6 @@ def stream_genie_chat(
     db: Session,
     user: User,
     messages: list[dict[str, str]],
-    high_value_confirmed_turn: bool = False,
 ) -> Generator[str, None, None]:
     """Run the Genie multi-turn tool loop and yield SSE events."""
     if not messages:
@@ -289,9 +341,6 @@ def stream_genie_chat(
         return
 
     latest_user = messages[-1].get("content", "")
-    # Only allow high-value placement when the frontend confirms this is the SECOND separate yes turn.
-    allow_high_value = high_value_confirmed_turn and is_explicit_confirmation(latest_user)
-
     contents: list[dict[str, Any]] = []
     for m in messages[-16:]:
         role = "model" if m.get("role") == "assistant" else "user"
@@ -300,10 +349,12 @@ def stream_genie_chat(
             contents.append({"role": role, "parts": [{"text": text}]})
 
     system_text = _system_prompt(user)
+    turn_state: dict[str, Any] = {"preview_ran": False}
     last_preview: dict[str, Any] | None = None
     last_dishes: list[dict[str, Any]] = []
     last_order: dict[str, Any] | None = None
     requires_second_confirm = False
+    requires_budget_confirm = False
 
     try:
         for _step in range(6):
@@ -331,6 +382,7 @@ def stream_genie_chat(
                         "dishes": last_dishes,
                         "order": last_order,
                         "requires_second_confirm": requires_second_confirm,
+                        "requires_budget_confirm": requires_budget_confirm,
                     },
                 )
                 return
@@ -351,13 +403,14 @@ def stream_genie_chat(
                     name=name,
                     args=args,
                     latest_user_message=latest_user,
-                    high_value_confirmed=allow_high_value,
+                    turn_state=turn_state,
                 )
                 if result.get("ok"):
                     if name == "preview_order":
                         last_preview = result.get("preview")
-                        if last_preview and last_preview.get("requires_high_value_confirm"):
-                            requires_second_confirm = True
+                        if last_preview:
+                            requires_second_confirm = bool(last_preview.get("requires_high_value_confirm"))
+                            requires_budget_confirm = bool(last_preview.get("requires_budget_confirm"))
                     elif name == "search_restaurants":
                         for r in result.get("restaurants", [])[:3]:
                             for d in r.get("matching_dishes", [])[:2]:
@@ -368,8 +421,12 @@ def stream_genie_chat(
                         last_dishes = [{**d, "restaurant_name": rn, "cuisine": cn} for d in result.get("dishes", [])[:6]]
                     elif name in ("place_order", "track_order", "cancel_order"):
                         last_order = result.get("order")
-                elif (result.get("error") or {}).get("code") == "SECOND_CONFIRMATION_REQUIRED":
-                    requires_second_confirm = True
+                else:
+                    code = (result.get("error") or {}).get("code")
+                    if code == "SECOND_CONFIRMATION_REQUIRED":
+                        requires_second_confirm = True
+                    elif code == "BUDGET_CONFIRMATION_REQUIRED":
+                        requires_budget_confirm = True
 
                 cart_snapshot = cart_service.build_cart_view(db, user).model_dump()
                 yield _sse(
@@ -400,7 +457,9 @@ def stream_genie_chat(
                 "dishes": last_dishes,
                 "order": last_order,
                 "requires_second_confirm": requires_second_confirm,
+                "requires_budget_confirm": requires_budget_confirm,
             },
         )
-    except Exception as exc:
-        yield _sse("error", {"message": f"Genie encountered an error: {exc}"})
+    except Exception:
+        logger.exception("Unhandled error during Genie chat stream")
+        yield _sse("error", {"message": "Genie ran into a temporary issue. Please retry."})

@@ -96,7 +96,11 @@ def dataset_repo():
 
 
 @pytest.fixture()
-def client(tmp_path: Path, dataset_repo):
+def client(tmp_path: Path, dataset_repo, monkeypatch):
+    from backend.app.core.rate_limit import reset_rate_limits
+
+    reset_rate_limits()
+    monkeypatch.setenv("JWT_SECRET", "pytest-only-secret-key-at-least-32-chars")
     use_real = os.getenv("USE_REAL_TEST_DBS", "0").strip() == "1"
     test_pg_url = os.getenv("TEST_DATABASE_URL", "").strip() if use_real else ""
     if test_pg_url:

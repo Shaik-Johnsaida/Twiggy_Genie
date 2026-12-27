@@ -39,9 +39,14 @@ export default function PrivacyPage() {
 
         <h2>Contact</h2>
         <p>
-          Questions about this policy can be sent to{" "}
-          <a href="mailto:support@twiggy.local" style={{ textDecoration: "underline" }}>
-            support@twiggy.local
+          Questions about this policy can be reported via{" "}
+          <a
+            href="https://github.com/Shaik-Johnsaida/Twiggy_Genie/issues"
+            target="_blank"
+            rel="noreferrer"
+            style={{ textDecoration: "underline" }}
+          >
+            GitHub Issues
           </a>.
         </p>
       </article>

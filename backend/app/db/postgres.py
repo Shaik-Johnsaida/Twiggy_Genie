@@ -102,9 +102,22 @@ def get_engine():
 
 
 def create_tables() -> None:
+    from sqlalchemy import text
+
     from backend.app.db import models  # noqa: F401
 
-    Base.metadata.create_all(bind=get_engine())
+    engine = get_engine()
+    Base.metadata.create_all(bind=engine)
+    # Safe additive migration for existing PostgreSQL deployments (Neon/Render).
+    if engine.dialect.name == "postgresql":
+        stmts = (
+            "ALTER TABLE order_confirmations ADD COLUMN IF NOT EXISTS requires_budget_confirm BOOLEAN NOT NULL DEFAULT FALSE",
+            "ALTER TABLE order_confirmations ADD COLUMN IF NOT EXISTS budget_confirm_acked_at TIMESTAMPTZ NULL",
+            "ALTER TABLE order_confirmations ADD COLUMN IF NOT EXISTS high_value_confirm_acked_at TIMESTAMPTZ NULL",
+        )
+        with engine.begin() as conn:
+            for s in stmts:
+                conn.execute(text(s))
 
 
 def get_db() -> Generator[Session, None, None]:

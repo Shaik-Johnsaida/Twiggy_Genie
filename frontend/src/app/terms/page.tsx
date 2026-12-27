@@ -36,9 +36,14 @@ export default function TermsPage() {
 
         <h2>Contact</h2>
         <p>
-          For support, email{" "}
-          <a href="mailto:support@twiggy.local" style={{ textDecoration: "underline" }}>
-            support@twiggy.local
+          For support, open an issue on{" "}
+          <a
+            href="https://github.com/Shaik-Johnsaida/Twiggy_Genie/issues"
+            target="_blank"
+            rel="noreferrer"
+            style={{ textDecoration: "underline" }}
+          >
+            GitHub Issues
           </a>.
         </p>
       </article>

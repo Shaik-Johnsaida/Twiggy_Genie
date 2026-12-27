@@ -35,6 +35,7 @@ def _handle_violation(exc: GuardrailViolation) -> HTTPException:
         "CONFIRMATION_INVALIDATED": status.HTTP_409_CONFLICT,
         "CONFIRMATION_EXPIRED": status.HTTP_409_CONFLICT,
         "CART_CHANGED": status.HTTP_409_CONFLICT,
+        "BUDGET_CONFIRMATION_REQUIRED": status.HTTP_409_CONFLICT,
         "HIGH_VALUE_CONFIRMATION_REQUIRED": status.HTTP_409_CONFLICT,
     }
     http_code = code_map.get(exc.code, status.HTTP_400_BAD_REQUEST)
@@ -160,7 +161,9 @@ def place_order(
     db: Session = Depends(get_db),
 ) -> OrderResponse:
     try:
-        return order_service.place_order(db, user, req.confirmation_id, req.confirm_high_value)
+        return order_service.place_order(
+            db, user, req.confirmation_id, req.confirm_high_value, req.confirm_budget_overage
+        )
     except GuardrailViolation as exc:
         raise _handle_violation(exc) from exc
 

@@ -140,6 +140,7 @@ def preview_order(db: Session, user: User) -> PreviewOrderResponse:
         restaurant_id=restaurant["id"],
         cart_snapshot_hash=snap,
         total_amount=total,
+        requires_budget_confirm=not within,
         requires_high_value_confirm=high_value,
         expires_at=expires_at,
     )
@@ -158,6 +159,7 @@ def preview_order(db: Session, user: User) -> PreviewOrderResponse:
         total_amount=float(total),
         budget=float(budget),
         within_budget=within,
+        requires_budget_confirm=not within,
         requires_high_value_confirm=high_value,
         eta_minutes=eta,
         expires_at=expires_at.isoformat(),
@@ -165,11 +167,31 @@ def preview_order(db: Session, user: User) -> PreviewOrderResponse:
     )
 
 
+def get_latest_active_confirmation(db: Session, user_id: str) -> OrderConfirmation | None:
+    """Return the user's newest unused, un-invalidated, unexpired confirmation record."""
+    now = datetime.now(timezone.utc)
+    candidates = (
+        db.query(OrderConfirmation)
+        .filter(
+            OrderConfirmation.user_id == user_id,
+            OrderConfirmation.used_at.is_(None),
+            OrderConfirmation.invalidated_at.is_(None),
+        )
+        .order_by(OrderConfirmation.created_at.desc())
+        .all()
+    )
+    for conf in candidates:
+        if _ensure_utc(conf.expires_at) > now:
+            return conf
+    return None
+
+
 def place_order(
     db: Session,
     user: User,
     confirmation_id: str,
     confirm_high_value: bool = False,
+    confirm_budget_overage: bool = False,
 ) -> OrderResponse:
     conf = (
         db.query(OrderConfirmation)
@@ -186,7 +208,7 @@ def place_order(
     if _ensure_utc(conf.expires_at) <= now:
         raise GuardrailViolation("CONFIRMATION_EXPIRED", "Confirmation ID has expired. Please run preview_order again.")
 
-    cart, restaurant, items, subtotal, fee, total, _budget, _within, high_value, eta, _checks, snap = (
+    cart, restaurant, items, subtotal, fee, total, budget, within, high_value, eta, _checks, snap = (
         _validate_live_cart(db, user)
     )
     if snap != conf.cart_snapshot_hash or conf.restaurant_id != restaurant["id"]:
@@ -195,6 +217,12 @@ def place_order(
         raise GuardrailViolation(
             "CART_CHANGED",
             "Cart contents or prices changed since preview. Please run preview_order again.",
+        )
+
+    if not within and not confirm_budget_overage:
+        raise GuardrailViolation(
+            "BUDGET_CONFIRMATION_REQUIRED",
+            f"Order total ₹{total:.2f} exceeds your budget ₹{budget:.2f}. Explicit approval (confirm_budget_overage=true) is required.",
         )
 
     if high_value and not confirm_high_value:

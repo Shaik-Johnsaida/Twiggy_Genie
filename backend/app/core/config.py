@@ -16,6 +16,16 @@ def _split_csv(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def require_jwt_secret() -> str:
+    """Refuse to run without an explicit JWT_SECRET configured in env."""
+    secret = os.getenv("JWT_SECRET", "").strip()
+    if not secret:
+        raise RuntimeError(
+            "JWT_SECRET environment variable is required and cannot be empty."
+        )
+    return secret
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str = field(
@@ -27,11 +37,7 @@ class Settings:
     mongo_db: str = field(
         default_factory=lambda: os.getenv("MONGO_DB", "twiggy")
     )
-    jwt_secret: str = field(
-        default_factory=lambda: os.getenv(
-            "JWT_SECRET", "dev-only-insecure-secret-change-me-in-env-32bytes"
-        )
-    )
+    jwt_secret: str = field(default_factory=require_jwt_secret)
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = field(
         default_factory=lambda: int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))

@@ -223,14 +223,21 @@ def preview_order() -> dict[str, Any]:
 
 
 @mcp.tool()
-def place_order(confirmation_id: str, confirm_high_value: bool = False) -> dict[str, Any]:
+def place_order(
+    confirmation_id: str,
+    confirm_high_value: bool = False,
+    confirm_budget_overage: bool = False,
+) -> dict[str, Any]:
     """Place an order using a valid confirmation_id from preview_order.
 
+    Orders exceeding budget require confirm_budget_overage=true after explicit user approval.
     Orders above ₹2,000 require confirm_high_value=true after a separate explicit user yes.
     """
     try:
         with _authenticated_session() as (db, user):
-            order = order_service.place_order(db, user, confirmation_id, confirm_high_value)
+            order = order_service.place_order(
+                db, user, confirmation_id, confirm_high_value, confirm_budget_overage
+            )
             return {"ok": True, "order": order.model_dump()}
     except GuardrailViolation as exc:
         return _error(exc.code, exc.message)

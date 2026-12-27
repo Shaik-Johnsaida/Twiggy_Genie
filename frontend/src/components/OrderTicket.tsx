@@ -26,7 +26,7 @@ export function OrderTicket({
   busy: boolean;
   onUpdateQty: (dishId: string, qty: number) => void;
   onPreview: () => void;
-  onPlace: (confirmHighValue: boolean) => void;
+  onPlace: (confirmHighValue: boolean, confirmBudgetOverage: boolean) => void;
   onCancelPreview: () => void;
   onSimulateNext: () => void;
 }) {
@@ -196,6 +196,12 @@ export function OrderTicket({
                 )}
               </div>
 
+              {!preview.within_budget && (
+                <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 6, padding: 10, fontSize: 12, marginBottom: 8, color: "#7f1d1d" }}>
+                  Total <strong className="tabular">₹{preview.total_amount.toFixed(2)}</strong> exceeds your budget of <strong className="tabular">₹{preview.budget.toFixed(2)}</strong>. Clicking place order below explicitly approves this budget overage.
+                </div>
+              )}
+
               {secondConfirmNeeded ? (
                 <div style={{ background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 6, padding: 10, fontSize: 13, marginBottom: 8 }}>
                   <strong>Second confirmation required:</strong> total is{" "}
@@ -205,7 +211,7 @@ export function OrderTicket({
                     className="btn btn-primary"
                     style={{ width: "100%", marginTop: 8 }}
                     disabled={busy || secsLeft === 0}
-                    onClick={() => onPlace(true)}
+                    onClick={() => onPlace(true, !preview.within_budget)}
                   >
                     Yes, place order for ₹{preview.total_amount.toFixed(2)}
                   </button>
@@ -216,9 +222,9 @@ export function OrderTicket({
                   className="btn btn-primary"
                   style={{ width: "100%" }}
                   disabled={busy || secsLeft === 0}
-                  onClick={() => onPlace(false)}
+                  onClick={() => onPlace(false, !preview.within_budget)}
                 >
-                  Place order
+                  {!preview.within_budget ? "Approve over-budget & place order" : "Place order"}
                 </button>
               )}
 

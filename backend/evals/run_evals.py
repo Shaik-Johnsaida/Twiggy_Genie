@@ -87,7 +87,6 @@ def evaluate_intent(client: httpx.Client, base_url: str, intent: dict[str, Any])
 
     payload = {
         "messages": [{"role": "user", "content": intent["text"]}],
-        "high_value_confirmed_turn": False,
     }
 
     try:

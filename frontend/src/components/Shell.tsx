@@ -35,7 +35,13 @@ export function Footer() {
           <Link href="/orders/">Orders</Link>
           <Link href="/privacy/">Privacy Policy</Link>
           <Link href="/terms/">Terms</Link>
-          <a href="mailto:support@twiggy.local">support@twiggy.local</a>
+          <a
+            href="https://github.com/Shaik-Johnsaida/Twiggy_Genie/issues"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Support
+          </a>
           <span>© {year} Twiggy</span>
         </div>
       </div>

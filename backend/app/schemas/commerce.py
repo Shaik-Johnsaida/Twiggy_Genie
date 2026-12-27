@@ -93,6 +93,7 @@ class PreviewOrderResponse(BaseModel):
     total_amount: float
     budget: float
     within_budget: bool
+    requires_budget_confirm: bool = False
     requires_high_value_confirm: bool
     eta_minutes: int | None
     expires_at: str
@@ -102,6 +103,7 @@ class PreviewOrderResponse(BaseModel):
 class PlaceOrderRequest(BaseModel):
     confirmation_id: str = Field(..., min_length=1, max_length=128)
     confirm_high_value: bool = False
+    confirm_budget_overage: bool = False
 
 
 class OrderStatusEvent(BaseModel):
