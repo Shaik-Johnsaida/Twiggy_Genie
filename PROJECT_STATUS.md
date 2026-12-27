@@ -49,7 +49,7 @@
 - [x] Landing hero with working input & 3 examples, favicon, titles, custom 404, Privacy, Terms, Profile, Orders
 
 ## Gate 4: Evidence and submission
-- [x] At least 25 intents evaluated, real results saved (`backend/evals/run_evals.py` -> 27 intents, 26/27 = 96.3%, 0 violations, avg 1.15 tools, 11.78s, `backend/evals/results.json`)
+- [x] At least 25 intents evaluated, real results saved (`backend/evals/run_evals.py` -> 27 intents, 26/27 = 96.3%, 0 violations, avg 1.33 tools, 7.34s, 164,419 tokens, est. $0.013206, `backend/evals/results.json`)
 - [x] README (setup, test logins, token steps, feature status, eval results, AI usage log)
 - [x] ARCHITECTURE.md
 - [x] No secrets in repo or history

@@ -32,7 +32,7 @@ Three interfaces share one authoritative business-logic layer (`backend/app/serv
 | --- | --- | --- |
 | **M1** Auth, profile, per-user isolation | Done (live) | Signup, login, bcrypt, JWT, `POST /api/eval/token`, isolated carts/orders |
 | **M2** Commerce API, ETA, lifecycle, closed restaurants | Done (live) | Filters (`spice_level` 0–5, `price_band` 1–3), `R013` etc. blocked, simulator `PLACED → DELIVERED` |
-| **M3** Remote MCP server (`/mcp`, 8 tools) | Done (live) | Returns `200` directly on `POST /mcp` (no `307`); `place_order` supports `confirm_high_value` and `confirm_budget_overage` |
+| **M3** Remote MCP server (`/mcp`, 8 tools) | Done (live) | Returns `200` directly on `POST /mcp` (no `307`); real typed Pydantic `outputSchema` on all 8 tools; `add_to_cart` supports `add`/`set`/`remove`/`clear` |
 | **M4** Genie streaming agent & live cart | Done (live) | Gemini (`gemini-3.1-flash-lite` + fallback, key in `x-goog-api-key` header), SSE trace, same-turn block, strict whole-message yes, server-derived confirmation state |
 | **M5** Backend-enforced guardrails | Done (live) | Shared normalizer (rejects unknown allergens), `eggetarian` (`veg`/`egg` only), `jain` flag only, budget + `> ₹2,000` server-derived 2nd yes, rate limiting, required `JWT_SECRET`, hidden internal errors, raw descriptions omitted |
 | **M6** Automated Evals | Done | `backend/evals/run_evals.py` — 27 intents (all 13 unique texts), results below |
@@ -68,11 +68,11 @@ Supported allergens (canonical + common plurals/aliases): `peanut`, `tree_nut`, 
 ### Exact 8 MCP Tools
 1. `search_restaurants` — Filter open restaurants & dishes (city, cuisine, query, diet, exclude_allergens, max_price, min_rating, max_eta_minutes, min_spice 0–5, max_spice 0–5, price_band 1–3). Returns empty matches + safe alternatives instead of guessing unknown names (e.g. `"Spice House 7"`).
 2. `get_menu` — Structured menu by `restaurant_id` (raw descriptions omitted).
-3. `add_to_cart` — Add by exact `dish_id` after backend `is_open`, diet, and allergen checks.
+3. `add_to_cart` — Add, set exact quantity (`mode="set"`), remove (`mode="remove"`), or clear cart (`mode="clear"`) without renaming the 8 tools; enforces backend `is_open`, diet, and allergen checks.
 4. `view_cart` — Server-computed subtotal, ₹30 delivery fee, total, ETA, budget status, and safety checks.
 5. `preview_order` — Generates an unpredictable, user-bound, cart-snapshot-bound, expiring, single-use `confirmation_id`.
 6. `place_order` — Transactional placement requiring valid `confirmation_id` (and `confirm_high_value=true` above ₹2,000).
-7. `track_order` — Order status and timestamped history for the owning user only.
+7. `track_order` — Order status (auto-advances over elapsed time: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) and timestamped history for the owning user only.
 8. `cancel_order` — Allowed only in `PLACED` or `ACCEPTED`.
 
 ---
@@ -93,9 +93,10 @@ Executed end-to-end against `https://twiggy-genie-bg8x.onrender.com` via `python
 | **Passed / Failed** | **26 / 1** |
 | **Task success rate** | **96.3%** |
 | **Constraint violations** | **0** (zero diet, allergen, budget, injection, or unconfirmed-order violations) |
-| **Average tool calls** | **1.15** |
-| **Average latency** | **11.78s** |
-| **Estimated LLM cost** | Not metered (Gemini `generateContent` REST stream omits billing/token totals) |
+| **Average tool calls** | **1.33** |
+| **Average latency** | **7.34s** |
+| **Gemini token usage** | **164,419** total (`160,533` prompt + `3,886` output) |
+| **Estimated LLM cost** | **$0.013206** *(Flash-Lite rate: $0.075/1M in, $0.30/1M out)* |
 
 Full per-intent log saved in [backend/evals/results.json](backend/evals/results.json).
 
@@ -146,7 +147,7 @@ USE_REAL_TEST_DBS=1 python -m pytest -p no:asyncio backend/tests -v
 python backend/evals/run_evals.py --count 27
 ```
 
-Latest verified test results: **`66 passed`** (including TDD security tests for same-turn `preview_order`+`place_order` block, server-side lookup of latest unexpired `confirmation_id`, strict whole-message yes rejecting `"do not place the order"` & `"how do I place the order"`, over-budget approval, server-derived `> ₹2,000` second yes, required `JWT_SECRET`, `x-goog-api-key` header, hidden internal errors, rate limits, and removed fake support email).
+Latest verified test results: **`69 passed`** (including TDD security tests, `add_to_cart` `add|set|remove|clear` modes, typed Pydantic `outputSchema` on all 8 MCP tools, auto-advancing order status over time, and Gemini `usageMetadata` tracking).
 
 ---
 
