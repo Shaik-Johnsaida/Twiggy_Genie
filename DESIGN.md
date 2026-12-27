@@ -1,77 +1,55 @@
 # DESIGN.md: Twiggy UI and interaction rules
 
-Goal: an attractive, lively food-ordering product where every interaction does something real. It must not look like a generic AI template. Requirements and architecture are in `BRAIN.md`.
+Goal: a vibrant, expressive food-ordering product styled to match the developer's portfolio (`https://johnsaida-shaik.vercel.app`), where every interaction does something real. Requirements and architecture are in `BRAIN.md`.
 
-## 1. Signature idea: the live order ticket
-The cart is a kitchen order ticket that fills in as the user chats. It shows items with steppers, fees, total, ETA, a budget bar, and safety lines ("No peanuts: checked", "Vegetarian: checked"). A safety line appears only when the backend has actually checked it. At preview, the same ticket becomes the confirmation card. Make this the most polished element and keep the rest quiet.
+*(Updated per explicit project override: replaces the earlier flat `#F7F8F5` palette, gradient ban, and sharp-corner/no-pill rules with the portfolio theme tokens below.)*
 
-## 2. Visual system
-| Token | Value | Use |
-|---|---|---|
-| canvas | `#F7F8F5` | page |
-| surface | `#FFFFFF` | cards, ticket |
-| ink | `#16241D` | text, dark header |
-| brand | `#C2410C` | primary buttons, active states |
-| highlight | `#FFC845` | selection, budget bar, with ink text |
-| veg | `#18794E` | diet marker |
-| nonveg | `#A61B1B` | diet marker |
+## 1. Theme Tokens (Single Source of Truth)
+All colors come exclusively from CSS custom properties on `:root` (light) and `[data-theme="dark"]` (dark). **No hardcoded hex codes inside components or other CSS rules.** Every background uses its own paired foreground color — never `--ink` as a background with fixed white text.
 
-- Fonts: Bricolage Grotesque for headings, Figtree for text, tabular numbers for prices.
-- Type scale: 14, 16, 20, 28, 40px. Spacing steps of 4px.
-- Radius: 6px for controls, 10px for cards. No pills.
-- Depth: thin borders, one soft shadow for the ticket only.
-- Diet markers use the Indian food symbol plus a text label, never color alone.
-- Icons: Lucide only.
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--bg` | `#f6f4ff` | `#100e2a` | Page canvas |
+| `--card` | `#ffffff` | `#1a1740` | Cards, Order Ticket, chat bubbles |
+| `--surface-alt` | `#eeeaff` | `#242054` | Subtle inset surfaces, user bubble, locked chips |
+| `--ink` | `#17143a` | `#f1eeff` | Primary readable text |
+| `--muted` | `#5d5a82` | `#a9a5d6` | Secondary text |
+| `--line` | `#ddd8f7` | `#2e2a63` | Borders and dividers |
+| `--primary` | `#6d4aff` | `#9d88ff` | Primary buttons, links, active controls |
+| `--on-primary` | `#ffffff` | `#100e2a` | Text on `--primary` |
+| `--accent` | `#e0376f` | `#ff7aa5` | Gradient accent, borders, highlights |
+| `--accent-ink` | `#b51f52` | `#ff7aa5` | Accessible accent text (>= 4.5:1) |
+| `--success-bg` / `--success-ink` | `#e6f6ee` / `#0f5132` | `#11352b` / `#7ee7b8` | Verified safety lines, success alerts |
+| `--error-bg` / `--error-ink` | `#fdecef` / `#8f1d35` | `#3b1726` / `#ff9cb5` | Errors, blocked items |
+| `--warning-bg` / `--warning-ink` | `#fff5e0` / `#7a4600` | `#382810` / `#ffd17a` | High-value / budget notices |
+| `--veg` / `--veg-bg` | `#0f6b43` / `#e6f6ee` | `#6ee7b7` / `#11352b` | Vegetarian & Jain marker |
+| `--nonveg` / `--nonveg-bg` | `#9f1b32` / `#fdecef` | `#ff9cb5` / `#3b1726` | Non-veg marker |
+| `--egg` / `--egg-bg` | `#8a4b00` / `#fff5e0` | `#ffd17a` / `#382810` | Eggetarian marker |
 
-## 3. Layout
-```
-Desktop                                  Mobile
-+------------------------------------+   +--------------+
-| logo      orders      profile      |   | header       |
-+--------------------+---------------+   | chat + cards |
-| chat               | order ticket  |   |              |
-|  dish cards        |  items        |   +--------------+
-|  tool trace        |  budget bar   |   | cart bar     |
-| [suggestions]      |  total, ETA   |   | input        |
-| [input]            |  [Preview]    |   +--------------+
-+--------------------+---------------+   Cart bar opens the ticket as a bottom sheet.
-```
-No horizontal page scrolling at 360px.
+## 2. Typography & Geometry
+- **Fonts:** `Bricolage Grotesque` for headings, `Figtree` for body text, `tabular-nums` for prices and metrics.
+- **Buttons & chips:** pill-shaped (`border-radius: 999px`), minimum `44px` touch targets on main actions.
+- **Cards & ticket:** rounded (`border-radius: 18px`), thin `--line` border, subtle shadow on Order Ticket and hovered cards.
+- **Headline:** large gradient text (`linear-gradient(110deg, var(--primary), var(--accent))`).
+- **Icons:** Lucide only — no emoji icons.
+- **Diet markers:** Indian square-dot symbol **plus** text label, never color alone.
 
-## 4. Interactions (build in this order)
-1. **Streaming chat** with a stop button and retry on failure.
-2. **Dish cards** in chat: name, restaurant, price, ETA, spice level, dataset rating, allergens, Add button that turns into a stepper.
-3. **Order ticket** updates immediately after the server confirms; changed rows highlight briefly.
-4. **Constraint chips** showing what Genie understood (veg, no peanuts, under ₹300, 30 min). Removable chips rerun the search. Profile diet and allergens are locked and can be changed only in Profile.
-5. **Suggestion buttons** for the next step ("Make it two", "Less spicy", "Show menu").
-6. **Tool trace**: one line per step ("Searching restaurants", "Checking allergens"), expandable for input and result summaries. No tokens or prompts.
-7. **Confirmation**: preview ticket with "Place order" and "Change order", countdown to expiry. Above ₹2,000, a second confirmation step states the total.
-8. **Tracking**: five-step progress bar driven by real order status.
-9. **Blocked item**: say why ("Contains peanuts") and offer a safe alternative from real search results.
-10. **Landing hero**: "Tell Genie what you feel like eating. It respects your diet, allergies and budget." with a working input and three example prompts.
+## 3. Theme Toggle
+- Sun/Moon button in the header on every page.
+- Sets `data-theme="light" | "dark"` on `<html>`.
+- Persists choice in `localStorage` (`twiggy_theme`); defaults to `prefers-color-scheme`.
+- Inline `<head>` script applies theme **before first paint** so there is zero flash on load.
 
-Every button calls the real backend or sends a real chat message.
+## 4. Signature Interactions
+1. **Hero canvas:** subtle cursor-reactive constellation/glow background (calm and non-jittery) with clickable cuisine/dish pill tags anchored cleanly to fill the Genie prompt, animated gradient headline, and typed example requests.
+2. **Count-up stats:** strictly real numbers (`120` restaurants, `3,000` dishes, `6` cities).
+3. **Dish cards:** subtle 3D tilt with cursor spotlight, Add button turning into a stepper, filter chips for cuisine, diet, and spice.
+4. **Order ticket:** items slide in, budget bar animates, confirmation card flips open with expiry countdown, 5-step tracking bar fills as status advances.
+5. **Chat:** typing indicator, expandable live tool trace, suggestion pills, shimmer skeleton loaders, Stop + Retry.
+6. **Mobile:** sticky bottom cart bar opening Order Ticket as a slide-up sheet; zero horizontal scroll at `360px`.
 
-## 5. Motion
-- 150 to 250ms, only in response to an action or a status change: add to cart, ticket update, sheet open, tracking step.
-- Press and hover feedback on controls.
-- No scroll animations, parallax or continuous floating. Respect reduced motion.
-
-## 6. States
-Every data view has loading (skeleton), empty (with a next action), error (what happened and how to fix it) and success. Success shows only after the server confirms. Disable buttons while a request is running.
-
-## 7. Images and content
-- Use images only if they are real or licensed and match the dish. Otherwise use a clean text tile colored by cuisine. Compress and add alt text.
-- No invented reviews, ratings, discounts or metrics. No placeholder text, emoji icons, purple gradients, glassmorphism, "Made with AI" tag or heavy em dashes.
-
-## 8. Pages
-Landing, signup, login, profile, Genie (chat and cart), order preview, tracking, history, Privacy Policy, Terms, custom 404.
-
-- Unique title and meta description per page, one favicon.
-- Logo links home, emails are `mailto:`, no unused or broken links.
-- Footer year is automatic.
-- Privacy Policy describes real data use, including diet and allergy data and the LLM provider.
-- Custom domain only if already owned.
-
-## 9. Accessibility and check
-Keyboard access, visible focus, labelled controls, readable contrast, 44px touch targets. Before saying done, check 360px and desktop widths, click every button and confirm the console has no errors.
+## 5. Accessibility & Quality Bar
+- Minimum **4.5:1** WCAG contrast on every text/background pair in both light and dark themes.
+- Respect `prefers-reduced-motion` across all canvas and CSS animations.
+- Unique title/meta description per page, favicon, Privacy Policy, Terms, custom 404, real contact link, automatic footer year.
+- No fake data, invented reviews, or unverified metrics.

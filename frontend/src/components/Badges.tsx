@@ -1,4 +1,4 @@
-const SPICE_TEXT: Record<number, string> = {
+export const SPICE_TEXT: Record<number, string> = {
   0: "No spice",
   1: "Mild",
   2: "Light",
@@ -76,21 +76,27 @@ export function OrderProgressBar({ status }: { status: string }) {
     );
   }
   const activeIdx = ORDER_STEPS.indexOf(status);
+  const fillPct = activeIdx >= 0 ? ((activeIdx + 1) / ORDER_STEPS.length) * 100 : 0;
   return (
-    <div className="step-row" role="list" aria-label="Order progress">
-      {ORDER_STEPS.map((step, idx) => {
-        const cls =
-          idx < activeIdx
-            ? "step-item step-item-done"
-            : idx === activeIdx
-            ? "step-item step-item-active"
-            : "step-item";
-        return (
-          <div key={step} className={cls} role="listitem">
-            {step.replace(/_/g, " ")}
-          </div>
-        );
-      })}
+    <div>
+      <div className="track-bar-track" aria-hidden="true">
+        <div className="track-bar-fill" style={{ width: `${fillPct}%` }} />
+      </div>
+      <div className="step-row" role="list" aria-label="Order progress">
+        {ORDER_STEPS.map((step, idx) => {
+          const cls =
+            idx < activeIdx
+              ? "step-item step-item-done"
+              : idx === activeIdx
+              ? "step-item step-item-active"
+              : "step-item";
+          return (
+            <div key={step} className={cls} role="listitem">
+              {step.replace(/_/g, " ")}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

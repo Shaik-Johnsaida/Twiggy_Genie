@@ -8,12 +8,9 @@ import {
   ChevronDown,
   ChevronUp,
   Lock,
-  Minus,
-  Plus,
   RotateCcw,
   ShoppingBag,
   Square,
-  Star,
   X,
 } from "lucide-react";
 import {
@@ -26,43 +23,21 @@ import {
   Profile,
   streamChat,
 } from "@/lib/api";
-import { DietBadge, SpiceLabel } from "@/components/Badges";
+import { DishCard3D, DishCardData } from "@/components/DishCard3D";
 import { OrderTicket } from "@/components/OrderTicket";
-
-type DishCard = {
-  id: string;
-  restaurant_id: string;
-  restaurant_name?: string;
-  cuisine?: string;
-  name: string;
-  veg_type?: string | null;
-  jain_friendly?: boolean | null;
-  spice_level?: number | null;
-  allergens?: string[] | null;
-  price: number;
-  rating?: number | null;
-  eta_minutes?: number | null;
-};
 
 type TraceStep = { tool: string; label: string; ok?: boolean; args?: any; summary?: any };
 type ChatEntry = {
   role: "user" | "assistant";
   content: string;
   traces?: TraceStep[];
-  dishes?: DishCard[];
+  dishes?: DishCardData[];
 };
 
 const SUGGESTIONS = ["Make it two", "Less spicy", "Show menu", "Preview my order"];
-const CUISINE_TINT: Record<string, string> = {
-  "South Indian": "#eaf4ee",
-  "North Indian": "#fdf2e9",
-  Chinese: "#f9ecec",
-  Biryani: "#fef6df",
-  "Street Food": "#fef3e7",
-  Healthy: "#e8f5ee",
-  Desserts: "#f8edf2",
-  Seafood: "#eaf2f7",
-};
+const CUISINE_FILTERS = ["All", "South Indian", "North Indian", "Chinese", "Biryani", "Street Food", "Healthy", "Desserts", "Seafood"];
+const DIET_FILTERS = ["All", "veg", "jain", "egg", "nonveg"];
+const SPICE_FILTERS = ["Any", "Mild (0-2)", "Medium (3)", "Hot (4-5)"];
 
 function GenieInner() {
   const searchParams = useSearchParams();
@@ -80,6 +55,7 @@ function GenieInner() {
   ]);
   const [input, setInput] = useState("");
   const [lastFailedText, setLastFailedText] = useState<string | null>(null);
+  const [accountLoading, setAccountLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [ticketBusy, setTicketBusy] = useState(false);
   const [flashDishId, setFlashDishId] = useState<string | null>(null);
@@ -87,13 +63,19 @@ function GenieInner() {
   const [liveTraces, setLiveTraces] = useState<TraceStep[]>([]);
   const [openTrace, setOpenTrace] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [cuisineFilter, setCuisineFilter] = useState("All");
+  const [dietFilter, setDietFilter] = useState("All");
+  const [spiceFilter, setSpiceFilter] = useState("Any");
   const abortRef = useRef<AbortController | null>(null);
   const autoSentRef = useRef(false);
 
   useEffect(() => {
     const ok = Boolean(getToken());
     setHasToken(ok);
-    if (!ok) return;
+    if (!ok) {
+      setAccountLoading(false);
+      return;
+    }
     Promise.all([apiFetch<Profile>("/api/profile"), apiFetch<CartView>("/api/cart")])
       .then(([p, c]) => {
         setProfile(p);
@@ -104,7 +86,8 @@ function GenieInner() {
           sendMessage(q);
         }
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load account"));
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load account"))
+      .finally(() => setAccountLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -283,6 +266,17 @@ function GenieInner() {
     return cart?.items.find((i) => i.dish_id === dishId)?.quantity || 0;
   }
 
+  function matchesFilters(d: DishCardData): boolean {
+    if (cuisineFilter !== "All" && d.cuisine !== cuisineFilter) return false;
+    if (dietFilter === "jain" && d.jain_friendly !== true) return false;
+    if (dietFilter !== "All" && dietFilter !== "jain" && (d.veg_type || "").toLowerCase() !== dietFilter) return false;
+    const sp = d.spice_level;
+    if (spiceFilter === "Mild (0-2)" && (sp == null || sp > 2)) return false;
+    if (spiceFilter === "Medium (3)" && sp !== 3) return false;
+    if (spiceFilter === "Hot (4-5)" && (sp == null || sp < 4)) return false;
+    return true;
+  }
+
   if (hasToken === false) {
     return (
       <main className="container" style={{ maxWidth: 520 }}>
@@ -304,8 +298,14 @@ function GenieInner() {
 
   return (
     <main className="container">
-      {profile && (
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+      {accountLoading ? (
+        <div style={{ display: "flex", gap: 8, marginBottom: 14 }} aria-label="Loading profile">
+          <div className="skeleton" style={{ width: 92, height: 34 }} />
+          <div className="skeleton" style={{ width: 112, height: 34 }} />
+          <div className="skeleton" style={{ width: 140, height: 34 }} />
+        </div>
+      ) : profile && (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
             <Link href="/profile/" className="chip chip-locked" title="Change in Profile">
               <Lock size={12} aria-hidden="true" /> {profile.diet}
@@ -353,7 +353,7 @@ function GenieInner() {
         <section className="card">
           <div style={{ minHeight: 380, maxHeight: 560, overflowY: "auto", marginBottom: 12, paddingRight: 4 }}>
             {messages.map((m, idx) => (
-              <div key={idx} style={{ marginBottom: 12 }}>
+              <div key={idx} style={{ marginBottom: 14 }}>
                 {m.traces &&
                   m.traces.map((t, i) => {
                     const key = `${idx}-${i}`;
@@ -367,7 +367,7 @@ function GenieInner() {
                         >
                           <span>
                             {t.label} · <code>{t.tool}</code>{" "}
-                            <span style={{ color: t.ok === false ? "var(--nonveg)" : "var(--veg)" }}>
+                            <span style={{ color: t.ok === false ? "var(--error-ink)" : "var(--success-ink)" }}>
                               ({t.ok === false ? "blocked" : "ok"})
                             </span>
                           </span>
@@ -384,58 +384,30 @@ function GenieInner() {
                 <div className={`msg ${m.role === "user" ? "msg-user" : "msg-assistant"}`}>
                   {m.content}
                 </div>
-                {m.dishes && m.dishes.length > 0 && (
-                  <div className="dish-grid">
-                    {m.dishes.map((d) => {
-                      const q = qtyInCart(d.id);
-                      const bg = CUISINE_TINT[d.cuisine || ""] || "#f2f4f0";
-                      return (
-                        <div key={d.id} className="dish-card">
-                          <div style={{ background: bg, borderRadius: 6, padding: "8px 10px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                            <span style={{ fontSize: 12, fontWeight: 600 }}>{d.restaurant_name || d.restaurant_id}</span>
-                            {d.rating != null && (
-                              <span className="tabular" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 12, fontWeight: 600 }}>
-                                <Star size={12} fill="#FFC845" color="#16241D" aria-hidden="true" /> {d.rating}
-                              </span>
-                            )}
-                          </div>
-                          <div>
-                            <DietBadge vegType={d.veg_type} jainFriendly={d.jain_friendly} />
-                            <div style={{ fontWeight: 700, fontSize: 15, marginTop: 4 }}>{d.name}</div>
-                            <div style={{ fontSize: 12, color: "var(--muted)" }}>{d.id}</div>
-                          </div>
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", fontSize: 12, color: "var(--muted)" }}>
-                            <SpiceLabel level={d.spice_level} />
-                            {d.eta_minutes != null && <span>~{d.eta_minutes} min</span>}
-                          </div>
-                          {d.allergens && d.allergens.length > 0 && (
-                            <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                              Contains: {d.allergens.map((a) => a.replace("_", " ")).join(", ")}
-                            </div>
-                          )}
-                          <div style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                            <strong className="tabular" style={{ fontSize: 16 }}>₹{d.price}</strong>
-                            {q === 0 ? (
-                              <button type="button" className="btn btn-primary btn-sm" disabled={ticketBusy} onClick={() => addDish(d.id)}>
-                                Add
-                              </button>
-                            ) : (
-                              <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                                <button type="button" className="btn btn-secondary" style={{ minHeight: 34, minWidth: 34, padding: 0 }} disabled={ticketBusy} onClick={() => updateQty(d.id, q - 1)}>
-                                  <Minus size={13} />
-                                </button>
-                                <span className="tabular" style={{ minWidth: 18, textAlign: "center", fontWeight: 700, fontSize: 13 }}>{q}</span>
-                                <button type="button" className="btn btn-secondary" style={{ minHeight: 34, minWidth: 34, padding: 0 }} disabled={ticketBusy} onClick={() => updateQty(d.id, q + 1)}>
-                                  <Plus size={13} />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                {m.dishes && m.dishes.length > 0 && (() => {
+                  const filtered = m.dishes.filter(matchesFilters);
+                  if (filtered.length === 0) {
+                    return (
+                      <div style={{ fontSize: 13, color: "var(--muted)", padding: "8px 0" }}>
+                        No dishes in this reply match the selected filter chips.
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="dish-grid">
+                      {filtered.map((d) => (
+                        <DishCard3D
+                          key={d.id}
+                          dish={d}
+                          qty={qtyInCart(d.id)}
+                          busy={ticketBusy}
+                          onAdd={addDish}
+                          onUpdateQty={updateQty}
+                        />
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             ))}
             {liveTraces.map((t, i) => (
@@ -445,6 +417,49 @@ function GenieInner() {
                 </div>
               </div>
             ))}
+            {busy && (
+              <div aria-live="polite">
+                <div className="typing-box">
+                  <span className="typing-dots" aria-hidden="true">
+                    <span className="typing-dot" />
+                    <span className="typing-dot" />
+                    <span className="typing-dot" />
+                  </span>
+                  <span>Genie is checking live results</span>
+                </div>
+                {liveTraces.some((t) => t.tool === "search_restaurants" || t.tool === "get_menu") && (
+                  <div className="dish-grid" aria-hidden="true">
+                    <div className="skeleton" style={{ height: 150 }} />
+                    <div className="skeleton" style={{ height: 150 }} />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, paddingBottom: 10, borderBottom: "1px solid var(--line)" }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginRight: 2 }}>Cuisine:</span>
+              {CUISINE_FILTERS.map((c) => (
+                <button key={c} type="button" className={`chip-btn ${cuisineFilter === c ? "chip-btn-active" : ""}`} style={{ minHeight: 30, padding: "2px 10px", fontSize: 12 }} onClick={() => setCuisineFilter(c)}>
+                  {c}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginRight: 2 }}>Diet:</span>
+              {DIET_FILTERS.map((d) => (
+                <button key={d} type="button" className={`chip-btn ${dietFilter === d ? "chip-btn-active" : ""}`} style={{ minHeight: 30, padding: "2px 10px", fontSize: 12 }} onClick={() => setDietFilter(d)}>
+                  {d === "All" ? "All" : d.toUpperCase()}
+                </button>
+              ))}
+              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", margin: "0 2px 0 6px" }}>Spice:</span>
+              {SPICE_FILTERS.map((sp) => (
+                <button key={sp} type="button" className={`chip-btn ${spiceFilter === sp ? "chip-btn-active" : ""}`} style={{ minHeight: 30, padding: "2px 10px", fontSize: 12 }} onClick={() => setSpiceFilter(sp)}>
+                  {sp}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
@@ -500,7 +515,6 @@ function GenieInner() {
         </aside>
       </div>
 
-      {/* Mobile bottom cart bar */}
       <div className="mobile-cart-bar">
         <div className="tabular" style={{ fontSize: 14 }}>
           <strong>{itemCount} item{itemCount === 1 ? "" : "s"}</strong>
@@ -544,7 +558,7 @@ function GenieInner() {
 
 export default function GeniePage() {
   return (
-    <Suspense fallback={<main className="container"><p style={{ color: "var(--muted)" }}>Loading Genie...</p></main>}>
+    <Suspense fallback={<main className="container"><div className="skeleton" style={{ height: 260 }} /></main>}>
       <GenieInner />
     </Suspense>
   );

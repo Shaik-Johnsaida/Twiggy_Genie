@@ -77,7 +77,10 @@ export default function OrdersPage() {
       <h1 style={{ marginTop: 0 }}>Order History & Tracking</h1>
       {error && <div className="alert-error">{error}</div>}
       {loading ? (
-        <p style={{ color: "var(--muted)" }}>Loading orders...</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }} aria-label="Loading orders">
+          <div className="skeleton" style={{ height: 140 }} />
+          <div className="skeleton" style={{ height: 140 }} />
+        </div>
       ) : orders.length === 0 ? (
         <section className="card">
           <p style={{ margin: "0 0 12px", color: "var(--muted)" }}>No orders yet.</p>
