@@ -187,25 +187,40 @@ def _system_prompt(user: User) -> str:
     )
 
 
+FALLBACK_MODELS: tuple[str, ...] = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest")
+
+
 def _call_gemini(contents: list[dict[str, Any]], system_text: str) -> dict[str, Any]:
     settings = get_settings()
     if not settings.gemini_api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured in environment variables.")
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.gemini_model}:generateContent"
-    )
+    candidates = [settings.gemini_model] + [
+        m for m in FALLBACK_MODELS if m != settings.gemini_model
+    ]
     payload = {
         "system_instruction": {"parts": [{"text": system_text}]},
         "contents": contents,
         "tools": [{"function_declarations": TOOL_DECLARATIONS}],
         "generationConfig": {"temperature": 0.2},
     }
-    with httpx.Client(timeout=45.0) as client:
-        resp = client.post(url, params={"key": settings.gemini_api_key}, json=payload)
-        if resp.status_code != 200:
-            raise RuntimeError(f"LLM API returned HTTP {resp.status_code}.")
-        return resp.json()
+    last_err = "No model responded."
+    with httpx.Client(timeout=18.0) as client:
+        for model in candidates:
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent"
+            )
+            try:
+                resp = client.post(url, params={"key": settings.gemini_api_key}, json=payload)
+            except httpx.TimeoutException:
+                last_err = f"Model {model} timed out."
+                continue
+            if resp.status_code == 200:
+                return resp.json()
+            last_err = f"Model {model} returned HTTP {resp.status_code}."
+            if resp.status_code not in (404, 429, 500, 502, 503, 504):
+                break
+    raise RuntimeError(last_err)
 
 
 def _execute_tool_guarded(
@@ -366,9 +381,10 @@ def stream_genie_chat(
                         "cart": cart_snapshot,
                     },
                 )
-                response_parts.append(
-                    {"functionResponse": {"name": name, "response": {"result": result}}}
-                )
+                fn_resp: dict[str, Any] = {"name": name, "response": {"result": result}}
+                if fc.get("id"):
+                    fn_resp["id"] = fc["id"]
+                response_parts.append({"functionResponse": fn_resp})
 
             contents.append({"role": "user", "parts": response_parts})
 

@@ -16,9 +16,10 @@
 - [x] Shared normalizer for diet/allergens (`peanut`/`tree_nut` variants, strict unknown rejection)
 - [x] Dataset seeded into MongoDB `twiggy` DB (120 restaurants, 3,000 dishes; idempotent rerun verified)
 - [x] Real Neon PostgreSQL (`neondb` + `twiggy_test`) and MongoDB Atlas (`twiggy` + `twiggy_test`) connected; all 39 tests passed against real `twiggy_test` DBs
+- [x] Frontend deployed live at `https://twiggy-genie-web-pkyb.onrender.com` (`/`, `/login/`, `/signup/`, `/genie/` 200; unknown route 404; CORS verified)
 - [x] Backend deployed live at `https://twiggy-genie-bg8x.onrender.com` (`/health` 200, postgres `up`, mongodb `up`)
-- [x] All 8 MCP tools verified live on deployed Render URL (`search`, `get_menu`, `add_to_cart`, `view_cart`, `preview`, `place`, `track`, `cancel`, `Spice House 7`, closed `R013`)
-- [x] Fixed `307` redirect on `POST /mcp` (`_MCPPathRewriteMiddleware`, tested locally with `follow_redirects=False`)
+- [x] `POST /mcp` verified live returning `200` directly with NO `307` redirect and all 8 tools
+- [x] Fixed Genie timeout by switching default/fallback to `gemini-3.1-flash-lite` (1.28s tool call) and preserving `functionCall.id`
 
 ## Gate 2: Genie and guardrails
 - [x] Streaming SSE Genie agent (`/api/chat/stream`) using Gemini + same 8 MCP tools
