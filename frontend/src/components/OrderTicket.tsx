@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, AlertCircle, Clock, Minus, Plus } from "lucide-react";
+import { Check, AlertCircle, Clock, Minus, Plus, ReceiptText } from "lucide-react";
 import { CartView, OrderResponse, PreviewOrder } from "@/lib/api";
 import { DietBadge, OrderProgressBar } from "./Badges";
 
@@ -51,14 +51,20 @@ export function OrderTicket({
 
   return (
     <div className="ticket-card">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 20 }}>Order Ticket</h2>
-        {cart?.eta_minutes != null && (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, color: "var(--muted)" }}>
-            <Clock size={14} aria-hidden="true" /> ~{cart.eta_minutes} min
+      <div className="ticket-head">
+        <h2 style={{ margin: 0, fontSize: 18, display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <ReceiptText size={18} color="#FFC845" aria-hidden="true" />
+          Order Ticket
+        </h2>
+        {cart?.eta_minutes != null ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 600, color: "#FFC845" }}>
+            <Clock size={13} aria-hidden="true" /> ~{cart.eta_minutes} min
           </span>
+        ) : (
+          <span style={{ fontSize: 12, color: "#c9d6ce" }}>Live</span>
         )}
       </div>
+      <div className="ticket-body">
 
       {!cart || cart.items.length === 0 ? (
         <p style={{ color: "var(--muted)", fontSize: 14, margin: "8px 0 0" }}>
@@ -245,6 +251,7 @@ export function OrderTicket({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

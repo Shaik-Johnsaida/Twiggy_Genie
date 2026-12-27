@@ -1,5 +1,3 @@
-import { Flame } from "lucide-react";
-
 const SPICE_TEXT: Record<number, string> = {
   0: "No spice",
   1: "Mild",
@@ -50,9 +48,13 @@ export function DietBadge({
 export function SpiceLabel({ level }: { level?: number | null }) {
   if (level === null || level === undefined) return null;
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 12, color: "var(--muted)" }}>
-      <Flame size={13} color={level >= 3 ? "#C2410C" : "#526158"} aria-hidden="true" />
-      {SPICE_TEXT[level] || `Spice ${level}`} ({level}/5)
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--muted)" }}>
+      <span className="spice-meter" aria-label={`Spice ${level} out of 5`}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <span key={n} className={`spice-pip ${n <= level ? "spice-pip-on" : ""}`} />
+        ))}
+      </span>
+      <span>{SPICE_TEXT[level] || `Spice ${level}`}</span>
     </span>
   );
 }
