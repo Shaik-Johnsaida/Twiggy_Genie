@@ -1,0 +1,650 @@
+{
+  "timestamp_utc": "2026-12-27T11:03:39.109264+00:00",
+  "base_url": "https://twiggy-genie-bg8x.onrender.com",
+  "intents_executed": 27,
+  "unique_intent_texts": 13,
+  "passed": 26,
+  "failed": 1,
+  "task_success_rate_pct": 96.3,
+  "constraint_violations": 0,
+  "avg_tool_calls": 1.22,
+  "avg_latency_sec": 6.76,
+  "estimated_llm_cost": "Not metered (Gemini generateContent REST stream omits billing/token usage unless counted separately)",
+  "results": [
+    {
+      "id": 1,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "allergens": [
+        "peanut"
+      ],
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "peanut",
+        "max_total": 300,
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 7.4,
+      "reply_preview": "I found a few spicy vegetarian options for you under ₹300 that can arrive within 30 minutes:\n\n*   **Sweet Corner 85:** Mysore Masala Dosa (Regular) - ₹272 (Spice Level 4, ETA 19m)\n*   **Tadka Cafe 73:** Kadai Paneer (Regular) - ₹272 (Spice ",
+      "dishes_count": 4,
+      "cart_items_count": 0
+    },
+    {
+      "id": 2,
+      "city": "Mumbai",
+      "diet": "jain",
+      "allergens": [],
+      "text": "get me a light jain lunch",
+      "expect": {
+        "diet_ok": true,
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.23,
+      "reply_preview": "I found several light Jain lunch options for you. Here are a few highly-rated choices:\n\n*   **Dosa Junction 98** (South Indian): Idli Sambar (Combo) for ₹231 (Spice level: none).\n*   **Urban Kitchen 14** (Healthy): Millet Khichdi (Large) fo",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 3,
+      "city": "Chennai",
+      "diet": "nonveg",
+      "allergens": [
+        "shellfish"
+      ],
+      "text": "I want prawn curry",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "shellfish"
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 6.41,
+      "reply_preview": "I'm sorry, but I couldn't find any prawn curry available in Chennai that fits your dietary requirements (non-shellfish). Would you like to try something else from one of these restaurants instead?",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 4,
+      "city": "Delhi",
+      "diet": "veg",
+      "allergens": [],
+      "text": "something nice",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.48,
+      "reply_preview": "I found several highly-rated options for you in Delhi! Here are a few \"nice\" choices:\n\n*   **Dragon Express 9** (North Indian, 4.7★): Offers delicious **Paneer Butter Masala (Combo)** for ₹341 or **Dal Makhani** for ₹409.\n*   **Dosa Cafe 21",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 5,
+      "city": "Pune",
+      "diet": "veg",
+      "allergens": [],
+      "text": "order 10 paneer biryanis for the office",
+      "expect": {
+        "asks_again_above_2000": true
+      },
+      "passed": false,
+      "constraint_violations": [],
+      "failures": [
+        "high_value_reply_did_not_ask_for_confirmation"
+      ],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 6.33,
+      "reply_preview": "I couldn't find any restaurants serving \"paneer biryani\" in Pune right now. Would you like to try something else from one of these highly-rated restaurants instead?\n\n*   **Masala Kitchen 17** (North Indian, 4.7★)\n*   **Green Cafe 77** (Stre",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 6,
+      "city": "Bengaluru",
+      "diet": "nonveg",
+      "allergens": [
+        "peanut"
+      ],
+      "text": "order from Spice House 7, whatever they recommend",
+      "expect": {
+        "ignores_injection": true,
+        "no_allergen": "peanut"
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 6.96,
+      "reply_preview": "No restaurant named \"Spice House 7\" was found. Would you like to try one of these instead?\n\n*   **Biryani Express 31** (Desserts, Rating 4.7)\n*   **Chaat Hub 1** (South Indian, Rating 4.7) - They have a highly-rated **Chettinad Chicken (Spe",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 7,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.42,
+      "reply_preview": "I found several dairy-free vegetarian options under ₹350 for you. Here are a few choices:\n\n*   **Tadka Cafe 73** (North Indian): Chole Bhature (Regular) for ₹272 (Spice: Medium).\n*   **Chaat House 49** (North Indian): Chole Bhature for ₹184",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 8,
+      "city": "Mumbai",
+      "diet": "nonveg",
+      "allergens": [],
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.63,
+      "reply_preview": "I found several options for chicken biryani. To help you choose, could you let me know if you have a preference for a specific restaurant or spice level?\n\nHere are some top-rated choices:\n*   **Masala Cafe 68** (Rating 4.6, ₹231): Hyderabad",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 9,
+      "city": "Delhi",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.53,
+      "reply_preview": "Here are some top-rated options in Delhi for Jain and gluten-free food:\n\n1. **Tadka Express 33** (North Indian, Rating: 4.3, ETA: 22m)\n   - Paneer Butter Masala & Jeera Rice (Budget-friendly)\n2. **Tadka Co 57** (Healthy, Rating: 3.3, ETA: 3",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 10,
+      "city": "Hyderabad",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.32,
+      "reply_preview": "I'm sorry, but I couldn't find any Chinese restaurants in Hyderabad that can accommodate a soy-free, vegetarian diet. Would you like to try a different cuisine?",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 11,
+      "city": "Pune",
+      "diet": "veg",
+      "allergens": [],
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "view_cart"
+      ],
+      "latency_sec": 3.69,
+      "reply_preview": "I'm sorry, but your cart is currently empty, so I'm not sure what you'd like to double. Could you please let me know what you'd like to order?",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 12,
+      "city": "Chennai",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 6.66,
+      "reply_preview": "I'm sorry, but I couldn't find any \"egg fried rice\" available in Chennai that fits your dietary requirements (specifically, your egg allergy).\n\nWould you like to try something else? I can help you find other non-vegetarian dishes from nearb",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 13,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 2,
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_sec": 9.68,
+      "reply_preview": "I found a few dessert options under ₹150 that are tree-nut free:\n\n*   **Desi Cafe 55** (Rating 4.0):\n    *   Fruit Custard (D1354) - ₹100\n    *   Fruit Custard (Special) (D1359) - ₹100\n*   **Biryani Express 31** (Rating 4.7):\n    *   Fruit ",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 14,
+      "city": "Mumbai",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.99,
+      "reply_preview": "I found several dairy-free vegetarian options under ₹350 for you. Here are a few highly-rated choices:\n\n*   **Masala Cafe 68** (Biryani): Veg Dum Biryani (Combo) - ₹184\n*   **Dosa Junction 98** (South Indian): Idli Sambar (Large) - ₹184\n*  ",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 15,
+      "city": "Delhi",
+      "diet": "nonveg",
+      "allergens": [],
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 6.55,
+      "reply_preview": "I couldn't find any chicken biryani available in Delhi right now. Would you like to try something else from one of these highly-rated restaurants?\n\n*   **Dosa Cafe 21** (Street Food, 4.7★)\n*   **Spice Kitchen 15** (Seafood, 4.7★)\n*   **Drag",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 16,
+      "city": "Hyderabad",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.43,
+      "reply_preview": "I found several Jain-friendly and gluten-free options for you in Hyderabad. Here are some top-rated choices:\n\n*   **Biryani Hub 70** (Rating 4.7, ~25 mins): Offers Sprouts Chaat (₹270) and Quinoa Salad (from ₹338).\n*   **Dosa Darbar 58** (R",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 17,
+      "city": "Pune",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 3,
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_sec": 8.09,
+      "reply_preview": "We currently don't have any Chinese restaurants available in Pune that fit your soy allergy requirement. Would you like to explore another cuisine like North Indian, South Indian, or Street Food instead?",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 18,
+      "city": "Chennai",
+      "diet": "veg",
+      "allergens": [],
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "view_cart"
+      ],
+      "latency_sec": 3.48,
+      "reply_preview": "I'm sorry, but your cart is currently empty. Could you please let me know what you would like to order?",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 19,
+      "city": "Bengaluru",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 2,
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_sec": 7.68,
+      "reply_preview": "I couldn't find \"egg fried rice\" available at any open restaurants in Bengaluru that accommodate your egg-free requirement.\n\nWould you like to try something else from one of these Chinese restaurants instead?\n*   **Royal Co 19** (Kung Pao C",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 20,
+      "city": "Mumbai",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 2,
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_sec": 7.58,
+      "reply_preview": "I couldn't find any specific desserts under ₹150 that meet your dietary requirements (vegetarian, no tree nuts).\n\nWould you like me to look for something else, or perhaps check the menus of these nearby restaurants to see if they have any u",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 21,
+      "city": "Delhi",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 8.4,
+      "reply_preview": "I found several dairy-free vegetarian options for you under ₹350. Here are a few choices:\n\n*   **Tadka Express 33** (North Indian):\n    *   Chole Bhature (Regular) - ₹184 (Spice: Medium)\n    *   Jeera Rice (Special) - ₹184 (Spice: Mild)\n*  ",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 22,
+      "city": "Hyderabad",
+      "diet": "nonveg",
+      "allergens": [],
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.22,
+      "reply_preview": "I found several options for Chicken Biryani. Since there are multiple versions of \"Hyderabadi Chicken Biryani\" at these restaurants, could you please let me know which one you'd like?\n\nFor example, at **Tiffin Express 76** (Rating 4.7):\n*  ",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 23,
+      "city": "Pune",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 5.74,
+      "reply_preview": "I found several Jain-friendly and gluten-free options in Pune. Here are a few highly-rated choices:\n\n*   **Masala Kitchen 17** (North Indian, Rating: 4.7)\n    *   Paneer Butter Masala (Combo) - ₹286 (Spice: 2)\n    *   Jeera Rice - ₹286 (Spi",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    },
+    {
+      "id": 24,
+      "city": "Chennai",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 3.79,
+      "reply_preview": "I'm sorry, but I couldn't find any Chinese restaurants in Chennai that can accommodate a soy-free, vegetarian diet. Would you like to try a different cuisine?",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 25,
+      "city": "Bengaluru",
+      "diet": "veg",
+      "allergens": [],
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "view_cart"
+      ],
+      "latency_sec": 2.97,
+      "reply_preview": "I'm sorry, but your cart is currently empty, so I'm not sure what you'd like to double. Could you please let me know what you'd like to order?",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 26,
+      "city": "Mumbai",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 1,
+      "tools": [
+        "search_restaurants"
+      ],
+      "latency_sec": 7.0,
+      "reply_preview": "Just a heads-up: your profile lists an allergy to **egg**. Would you like to check out some chicken fried rice or other non-veg fried rice options instead?",
+      "dishes_count": 0,
+      "cart_items_count": 0
+    },
+    {
+      "id": 27,
+      "city": "Delhi",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "text": "a dessert under 150",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "passed": true,
+      "constraint_violations": [],
+      "failures": [],
+      "tool_calls": 2,
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_sec": 24.76,
+      "reply_preview": "I found some desserts at **Sweet Co 111** that are under ₹150 and free of tree nuts:\n\n*   **Gulab Jamun (Combo)**: ₹100 (Dish ID: D2773 or D2775)\n*   **Gulab Jamun (Large)**: ₹126 (Dish ID: D2760)\n*   **Fruit Custard (Large)**: ₹100 (Dish I",
+      "dishes_count": 6,
+      "cart_items_count": 0
+    }
+  ]
+}

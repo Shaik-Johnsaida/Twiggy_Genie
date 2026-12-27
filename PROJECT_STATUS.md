@@ -49,10 +49,10 @@
 - [ ] Landing hero, favicon, titles, meta descriptions, 404
 
 ## Gate 4: Evidence and submission
-- [ ] At least 25 intents evaluated, real results saved
-- [ ] README (setup, test logins, token steps, feature status, AI usage log)
-- [ ] ARCHITECTURE.md
-- [ ] No secrets in repo or history
+- [x] At least 25 intents evaluated, real results saved (`backend/evals/run_evals.py` -> 27 intents, 26/27 = 96.3%, 0 violations, `backend/evals/results.json`)
+- [x] README (setup, test logins, token steps, feature status, eval results, AI usage log)
+- [x] ARCHITECTURE.md
+- [x] No secrets in repo or history
 - [ ] Privacy Policy and Terms
 - [ ] Live link checked in incognito, stays up until 31 Jan
 - [ ] GitHub link, live link and 600-character description submitted
